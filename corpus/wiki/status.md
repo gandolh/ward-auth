@@ -91,6 +91,8 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 
 ## Next (owner)
 
+- **Unslop research** (2026-12-01): read [ai-tells.md](ai-tells.md) and give the go (or not) on
+  [the todo](../todos/unslop-the-ui.md). Nothing in the code changed.
 - **Deploy Ward** (`node cli.ts ward all` in `vps-deploy`): ships the console
   work and the docs site; `node cli.ts ward deploy` ships the house-style
   commits and the redesign (then look at the sign-in and account pages on a

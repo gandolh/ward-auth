@@ -5,7 +5,7 @@ updated: 2026-12-01
 
 # AI tells in Ward's text and look
 
-Research for [brief 10](../briefs/todo/10-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The Change
+Research for [brief 10](../briefs/done/10-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The Change
 rows are in [the todo](../todos/unslop-the-ui.md), which waits for the owner's go. Quoted strings are copied from the
 source as of 2026-12-01, so they keep its `&rsquo;` entities and its few curly apostrophes.
 

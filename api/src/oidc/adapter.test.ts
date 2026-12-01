@@ -6,12 +6,6 @@ import { freshDb, seedUser } from "../db/test-support.js";
 import { SqliteAdapter, claimReplayMarker, epochNow, sweepExpiredOidcRows } from "./adapter.js";
 import { findAuthorization, recordAuthorization } from "./authorizations.js";
 
-/**
- * The provider's storage. The end-to-end proof that it survives a restart is
- * in `oidc.test.ts`; this pins the adapter contract one method at a time,
- * against a migrated in-memory database.
- */
-
 let db: Database.Database;
 
 beforeEach(() => {
@@ -91,8 +85,6 @@ describe("replay markers", () => {
     expect(claimReplayMarker(db, "atrium", "j1", later)).toBe(true);
     expect(claimReplayMarker(db, "atrium", "j1", later)).toBe(false);
     expect(claimReplayMarker(db, "prm", "j1", later)).toBe(true);
-    // Past the first marker's expiry the id is free again (the assertion's own
-    // `exp` has long since refused it by then).
     expect(claimReplayMarker(db, "atrium", "j1", later + 120, later + 1)).toBe(true);
   });
 

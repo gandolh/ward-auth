@@ -3,19 +3,6 @@ import { useEffect, useState } from "react";
 import { listOpenApps, type OpenAppView } from "./api.js";
 import { CAN_LIST_OPEN_APPS } from "./self-service.js";
 
-/**
- * The apps open to public registration, fetched once per mount.
- *
- * Used by `Register` (naming the app and knowing it is closed before the form
- * is filled) and `Account` (naming the apps a grant refers to).
- *
- * `"unknown"` covers two cases on purpose: `CAN_LIST_OPEN_APPS` is off, or the
- * request failed. Both mean "this UI cannot say", and both callers already
- * have a correct fallback for that — show the slug, and let `Register`'s own
- * submit still catch `403 registration_closed`. `"loading"`
- * is distinct from `"unknown"` so a page does not flash "closed" for the
- * instant before a fast, successful fetch resolves.
- */
 export type OpenApps = "loading" | "unknown" | readonly OpenAppView[];
 
 export function useOpenApps(): OpenApps {

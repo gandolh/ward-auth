@@ -7,11 +7,6 @@ import { createApp, setPublicRegistration } from "../../db/apps.js";
 import { freshDb, seedApps } from "../../db/test-support.js";
 import { publicAppsRoutes } from "./routes.js";
 
-/**
- * `GET /apps` — anonymous, and the two things worth asserting are that it is
- * genuinely anonymous and that it says nothing about a closed app.
- */
-
 let db: Database.Database;
 let app: FastifyInstance;
 
@@ -31,7 +26,6 @@ afterEach(async () => {
 const list = (): Promise<LightMyRequestResponse> => app.inject({ method: "GET", url: "/apps" });
 
 it("answers an anonymous caller with only the open apps", async () => {
-  // `seedApps` opens `prm` and leaves `atrium` and `newspapper` closed.
   seedApps(db);
 
   const response = await list();
@@ -42,16 +36,10 @@ it("answers an anonymous caller with only the open apps", async () => {
 it("needs no cookie, no console session and no token", async () => {
   seedApps(db);
 
-  // No headers at all — the point of the route.
   const response = await app.inject({ method: "GET", url: "/apps" });
   expect(response.statusCode).toBe(200);
 });
 
-/**
- * **The baseline role is authority and an anonymous caller has no use for it.**
- * Filtered by a serialisation schema rather than by a mapper, so a future change
- * that returned whole `AppRow`s still could not put it on the wire.
- */
 it("returns only slug and name, never the baseline role or the timestamps", async () => {
   createApp(db, {
     slug: "open-app",
@@ -69,12 +57,6 @@ it("returns only slug and name, never the baseline role or the timestamps", asyn
   expect(response.body).not.toContain("createdAt");
 });
 
-/**
- * The oracle worth protecting is the *closed* estate. `/register` answers
- * `registration_closed` identically for a closed app and one that does not
- * exist, so it is not an app-discovery oracle either; this route must not
- * become one behind its back.
- */
 it("says nothing at all about a closed app", async () => {
   createApp(db, { slug: "atrium", name: "Atrium" });
   createApp(db, { slug: "secret-thing", name: "Secret Thing" });
@@ -96,11 +78,6 @@ it("follows the flag when an app is opened and closed again", async () => {
   expect((await list()).json()).toEqual([]);
 });
 
-/**
- * A fresh estate has no apps: `seedApps` is test support and production seeds
- * nothing. `[]` is a **state**, not a failure — registration has the same trap
- * for `/register`, where it "looks like a bug".
- */
 it("answers an empty estate with an empty array and a 200", async () => {
   const response = await list();
   expect(response.statusCode).toBe(200);

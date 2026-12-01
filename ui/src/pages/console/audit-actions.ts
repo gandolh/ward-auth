@@ -1,47 +1,13 @@
-/**
- * How each audit action is presented.
- *
- * ## The distinction this file exists for
- *
- * `session.refresh_raced` and `session.reuse_detected` are the same event on the
- * wire — a refresh token presented after it was already spent — and they mean
- * opposite things. A race is two of the estate's tabs waking together, which is
- * the *expected* shape when several tabs share one session; the family survives and nothing is wrong. A reuse is a
- * replayed token whose family had no live successor: the estate's stolen-cookie
- * alarm, and the family was burned down.
- *
- * Rendering them alike destroys the signal, because the benign one happens
- * routinely and would bury the other. So `reuse_detected` is the only `alarm`
- * severity in the vocabulary and `refresh_raced` is explicitly labelled benign
- * with the reason written out — an operator who sees it should stop looking.
- *
- * ## Severities
- *
- * - `alarm` — something is wrong right now. One action qualifies.
- * - `notice` — worth reading: a failure, or the break-glass credential in use,
- *   or an app being opened to the public internet.
- * - `authority` — who can reach what changed. The rows the log exists for.
- * - `benign` — ordinary traffic. Present but quiet.
- *
- * An unknown action is `benign` and keeps its raw string as its label. The log
- * is append-only and older rows outlive the vocabulary that wrote them, so this
- * must never throw and must never hide a row it does not recognise.
- */
-
 export type AuditSeverity = "alarm" | "notice" | "authority" | "benign";
 
 export interface AuditActionPresentation {
   severity: AuditSeverity;
-  /** A short sentence-case phrase for the table cell. */
   label: string;
-  /** One sentence of what it means, shown beside the row. Empty for none. */
   explanation: string;
-  /** True only for `session.reuse_detected`. Drives the alarm treatment. */
   isAlarm: boolean;
 }
 
 const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
-  // ---- The alarm, and its benign twin. -----------------------------------
   "session.reuse_detected": {
     severity: "alarm",
     label: "Refresh token replayed",
@@ -55,7 +21,6 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
       "Two tabs refreshed at the same moment. The loser presented a token the winner had just spent. The session survived and nothing was revoked — this is not a theft signal.",
   },
 
-  // ---- Ordinary session traffic. -----------------------------------------
   "session.login": { severity: "benign", label: "Signed in", explanation: "" },
   "session.logout": { severity: "benign", label: "Signed out", explanation: "" },
   "session.login_failed": {
@@ -87,7 +52,6 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
       "The account holder ended every session but the one they used to do it — the self-service response to a suspected stolen session.",
   },
 
-  // ---- The break-glass credential itself. --------------------------------
   "console.login": {
     severity: "notice",
     label: "Console opened",
@@ -102,7 +66,6 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
   },
   "console.logout": { severity: "benign", label: "Console closed", explanation: "" },
 
-  // ---- Authority. The rows the log exists for. ---------------------------
   "grant.create": {
     severity: "authority",
     label: "Grant issued",
@@ -179,7 +142,6 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
   },
 };
 
-/** Present one action. Never throws; an unrecognised action stays visible. */
 export function presentAuditAction(action: string): AuditActionPresentation {
   const known = ACTIONS[action];
   if (known === undefined) {
@@ -188,7 +150,6 @@ export function presentAuditAction(action: string): AuditActionPresentation {
   return { ...known, isAlarm: action === "session.reuse_detected" };
 }
 
-/** Every action the console knows how to filter by, grouped for the picker. */
 export const AUDIT_ACTION_GROUPS: { group: string; actions: string[] }[] = [
   {
     group: "Sessions",
@@ -222,16 +183,6 @@ export const AUDIT_ACTION_GROUPS: { group: string; actions: string[] }[] = [
   { group: "Apps", actions: ["app.create", "app.update", "app.registration", "app.delete"] },
 ];
 
-/**
- * Split a grant `target_id` back into its parts.
- *
- * `api/src/db/audit-log.ts` writes it with `grantTargetId`, which
- * **percent-encodes** each of the three parts before joining them with `:` —
- * precisely because a role is opaque and may itself contain a colon. Splitting
- * on `:` and stopping there mis-parses exactly the roles the encoding exists
- * for, so this decodes each part and refuses anything that is not three of
- * them.
- */
 export function parseGrantTarget(targetId: string): { subject: string; appSlug: string; role: string } | undefined {
   const parts = targetId.split(":");
   if (parts.length !== 3) return undefined;
@@ -239,7 +190,6 @@ export function parseGrantTarget(targetId: string): { subject: string; appSlug: 
     const [subject, appSlug, role] = parts.map((part) => decodeURIComponent(part)) as [string, string, string];
     return { subject, appSlug, role };
   } catch {
-    // A malformed escape such as "%zz". Better to render the raw id than throw.
     return undefined;
   }
 }

@@ -166,10 +166,6 @@ export const FRESH_SIGN_IN_SECONDS = 10 * 60;
  */
 export const REAUTHENTICATION_MAX_AGE_SECONDS = 120;
 
-/**
- * Slack for `auth_time` landing after `iat`. Both are Ward's clock, in whole
- * seconds, so a second or two of rounding is all this absorbs.
- */
 const AUTH_TIME_SKEW_SECONDS = 5;
 
 /**
@@ -185,14 +181,8 @@ export function isFreshReauthentication(identity: Pick<WardIdentity, "authTime" 
   return age >= -AUTH_TIME_SKEW_SECONDS && age <= REAUTHENTICATION_MAX_AGE_SECONDS;
 }
 
-/** The flow cookie's life: one Ward interaction's span. */
 const FLOW_MAX_AGE_SECONDS = 10 * 60;
 
-/**
- * The most link starts held for their callback at once. Each one needed the
- * account's password, so an app holds a handful; the cap keeps the map
- * bounded whatever happens. The oldest goes first.
- */
 const MAX_PENDING_LINKS = 1000;
 
 type FlowMode = "sign_in" | "link" | "reauthenticate";
@@ -242,8 +232,6 @@ export function validateWardOptions(ward: WardSignInOptions, cookiePath: string,
   const underCookiePath =
     callback === cookiePath || callback.startsWith(cookiePath.endsWith("/") ? cookiePath : `${cookiePath}/`);
   if (!callback.endsWith(expectedTail) || !underCookiePath) {
-    // The callback must reach this plugin's route, and the session cookie
-    // must be sent to it (a link callback needs the session that started it).
     throw new TypeError(
       `wardAuth: WARD_OIDC_REDIRECT_URI's path is ${callback}; it must end in ${expectedTail} ` +
         `and sit under the cookie path ${cookiePath}, i.e. be the plugin's callback route ` +
@@ -278,7 +266,6 @@ export function wardSessionValidator(
 
     const subject = await ward.identities.subjectOf(user.id);
     if (subject === undefined) {
-      // Unlinked since: there is no Ward account left to vouch for it.
       return { ok: false, reason: "ward_session_ended", endSession: true };
     }
 
@@ -319,14 +306,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
   const flowCookieName = `${context.cookieName}_ward`;
   const flowCookiePath = new URL(client.redirectUri).pathname;
 
-  /**
-   * The link starts that carried the account's password (`POST /ward/link`),
-   * by their flow's `state`: the session that started each one, and when it
-   * lapses. The callback finishes a link only for a start held here, and
-   * takes it. In memory, like the lockout: a link still waiting for its
-   * callback when the app restarts lands as `invalid_callback`, and the
-   * person starts it again.
-   */
   const pendingLinks = new Map<string, { sessionIdHash: string; expiresAt: number }>();
 
   function holdLink(state: string, sessionIdHash: string): void {
@@ -341,7 +320,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     pendingLinks.set(state, { sessionIdHash, expiresAt: at + FLOW_MAX_AGE_SECONDS * 1000 });
   }
 
-  /** Whether the flow's start is held, for its session, and not lapsed. Takes it either way. */
   function takeLink(flow: Flow): boolean {
     const pending = pendingLinks.get(flow.state);
     if (pending === undefined) return false;
@@ -376,13 +354,11 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       return undefined;
     }
     if (typeof flow.startedAt !== "number") return undefined;
-    // The cookie's Max-Age is the browser's promise; this is the server's.
     if (now() - flow.startedAt > FLOW_MAX_AGE_SECONDS * 1000) return undefined;
     if (flow.returnTo !== undefined && !isLocalPath(flow.returnTo)) return undefined;
     return flow as Flow;
   }
 
-  /** Start a round trip: the flow cookie, and the URL for the browser. */
   async function start(
     reply: FastifyReply,
     mode: FlowMode,
@@ -395,7 +371,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       return wardDown(reply, error);
     }
     const flow: Flow = { ...started.flow, mode, startedAt: now(), ...extra };
-    // Only `POST /ward/link` starts a link, and only after the password.
     if (mode === "link" && extra.sessionIdHash !== undefined) holdLink(flow.state, extra.sessionIdHash);
     reply.header("set-cookie", flowCookie(flow));
     reply.header("cache-control", "no-store");
@@ -414,11 +389,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     throw error;
   }
 
-  /**
-   * Where a failed round trip lands: a sign-in on the login page, carrying
-   * the start's `returnTo` as `ward_return_to`; a link or reauthentication on
-   * settings.
-   */
   function landFailure(reply: FastifyReply, flow: Flow, code: string): FastifyReply {
     if (flow.mode !== "sign_in") return land(reply, ward.settingsPath, { ward_error: code });
     const query: Record<string, string> = { ward_error: code };
@@ -428,22 +398,17 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return land(reply, ward.loginPath, query);
   }
 
-  /** A `303` to an app page, on the app's own origin. */
   function land(reply: FastifyReply, path: string, query: Record<string, string>): FastifyReply {
     const target = new URL(path, publicOrigin);
     for (const [name, value] of Object.entries(query)) target.searchParams.set(name, value);
-    return (
-      reply
-        .code(303)
-        .header("location", target.href)
-        .header("cache-control", "no-store")
-        // The callback URL carried an authorization code; do not hand it on.
-        .header("referrer-policy", "no-referrer")
-        .send()
-    );
+    return reply
+      .code(303)
+      .header("location", target.href)
+      .header("cache-control", "no-store")
+      .header("referrer-policy", "no-referrer")
+      .send();
   }
 
-  /** Start a Ward-originated session and set its cookie. Returns its id hash. */
   async function startSession(reply: FastifyReply, userId: string, wardSid: string, idToken: string): Promise<string> {
     const { token, session } = await accounts.startSession(userId, { origin: "ward", wardSid });
     await store.setSessionWardIdToken(session.idHash, idToken);
@@ -451,10 +416,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return session.idHash;
   }
 
-  /**
-   * The live session the request's cookie names, without running the checks.
-   * None when the request carries the cookie more than once (`core/cookie.ts`).
-   */
   async function currentSession(
     request: FastifyRequest,
   ): Promise<{ token: string; user: AuthUser; session: SessionRecord } | undefined> {
@@ -463,8 +424,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     const resolved = await accounts.resolveSession(token);
     return resolved === undefined ? undefined : { token, ...resolved };
   }
-
-  // ---------------------------------------------------------------------------
 
   routes.post("/ward/start", async (request, reply) => {
     if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
@@ -479,14 +438,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return start(reply, "sign_in", returnTo === undefined ? {} : { returnTo });
   });
 
-  /**
-   * Hear the account's current password again, from the body's
-   * `currentPassword`, as `POST <prefix>/password` does. `undefined` when it is
-   * right; otherwise the refusal for the route to send: `400 invalid_request`
-   * without one, `401 invalid_credentials` for a wrong one, which fails the
-   * attempt. It answers data, not a sent reply: a reply is a thenable, so an
-   * async function that returns one resolves to `undefined`.
-   */
   async function passwordRefusal(
     request: FastifyRequest,
     user: AuthUser,
@@ -503,12 +454,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return undefined;
   }
 
-  /**
-   * Link Ward: `{ currentPassword }`, the account's local password. Checked
-   * under the password-change budget, with a slot held until the attempt
-   * ends, as `POST <prefix>/password` holds one. A `409` judges no credential,
-   * so it, like a missing password, ends through `release`.
-   */
   routes.post("/ward/link", async (request, reply) => {
     if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
     const auth = request.auth;
@@ -522,8 +467,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       if ((await identities.subjectOf(auth.user.id)) !== undefined) {
         return reply.code(409).send({ error: "already_linked" });
       }
-      // No password to ask for. A user created from Ward is linked, and
-      // answered above; this is one the app created without a password.
       if (!auth.user.hasPassword) return reply.code(409).send({ error: "no_local_password" });
       const refusal = await passwordRefusal(request, auth.user, attempt);
       if (refusal !== undefined) return reply.code(refusal.status).send({ error: refusal.error });
@@ -543,11 +486,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return start(reply, "reauthenticate", { sessionIdHash: auth.session.idHash });
   });
 
-  /**
-   * The redirect URI. Public: on a sign-in there is no session yet. Every
-   * outcome is a `303` to one of the app's pages, and the flow cookie is
-   * cleared on all of them.
-   */
   routes.get("/ward/callback", async (request, reply) => {
     reply.header("set-cookie", clearedCookie(flowCookieName, flowCookiePath, context.secure));
     const flow = readFlow(request);
@@ -571,14 +509,11 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     try {
       return await finishCallback(request, reply, flow, identity);
     } catch (error) {
-      // A top-level navigation: a raw 500 JSON page helps nobody. Log it and
-      // send the person back where they can try again.
       request.log.error({ err: error }, "Ward callback failed after the code exchange");
       return landFailure(reply, flow, "sign_in_failed");
     }
   });
 
-  /** The callback after a verified code exchange: act on the flow's mode. */
   async function finishCallback(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -590,14 +525,9 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       try {
         ({ user } = await identities.userForSignIn(identity, ward.roleFor, ward.usernameFor, ward.usernameMaxLength));
       } catch (error) {
-        // The app disabled the linked user (0.6.0). The answer Ward gives when
-        // it refuses a sign-in itself, so a switched-off user and one with no
-        // grant look the same, and no error is logged for a deliberate no.
         if (error instanceof UserDisabledError) return landFailure(reply, flow, "access_denied");
         throw error;
       }
-      // Signing in on top of an old session replaces it, as a password sign-in
-      // does; with the cookie there more than once, there is none to replace.
       const previous = readCookie(request.headers.cookie, context.cookieName);
       if (previous !== undefined) await accounts.endSession(previous);
       await accounts.deleteExpiredSessions();
@@ -605,7 +535,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       return land(reply, flow.returnTo ?? ward.afterSignInPath, {});
     }
 
-    // Link and reauthenticate finish only for the session that started them.
     const current = await currentSession(request);
     if (current === undefined || current.session.idHash !== flow.sessionIdHash) {
       return land(reply, ward.settingsPath, { ward_error: "unauthorized" });
@@ -627,10 +556,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       return land(reply, ward.settingsPath, { ward: "linked" });
     }
 
-    // Reauthenticate: the same Ward account must come back, having typed its
-    // password for this round trip. The session is replaced by a fresh
-    // Ward-originated one, stamped as reauthenticated: what "set a local
-    // password" checks for.
     if ((await identities.subjectOf(current.user.id)) !== identity.subject) {
       return land(reply, ward.settingsPath, { ward_error: "ward_account_mismatch" });
     }
@@ -647,14 +572,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return land(reply, ward.settingsPath, { ward: "reauthenticated" });
   }
 
-  /**
-   * Unlink Ward: `{ currentPassword }`, checked as a link checks it. Refused
-   * while the user has no local password, which would lock them out, and
-   * then whatever the body says. Ends every Ward-originated session the user
-   * holds — this one too, if it began with Ward — and says so:
-   * `{ signedOut: true }` means the person must now sign in with their
-   * password.
-   */
   routes.post("/ward/unlink", async (request, reply) => {
     if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
     const auth = request.auth;
@@ -665,8 +582,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     const { attempt } = gate;
 
     try {
-      // The two `409`s first, in the order `identities.unlink` answers them,
-      // so nothing is asked of a user who could not unlink anyway.
       if ((await identities.subjectOf(auth.user.id)) === undefined) {
         return reply.code(409).send({ error: "not_linked" });
       }
@@ -677,7 +592,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       try {
         await identities.unlink(auth.user.id);
       } catch (error) {
-        // Unlinked, or the password gone, since the checks above.
         if (error instanceof NoLocalPasswordError || error instanceof NotLinkedError) {
           return reply.code(409).send({ error: error.code });
         }
@@ -691,23 +605,11 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     }
   });
 
-  /**
-   * Set a local password. A user who has one must give it (this is then a
-   * password change). A user created from Ward has none, and this session
-   * must have come back from `POST /ward/reauthenticate` within the last ten
-   * minutes, so a session left open on a shared machine cannot be turned
-   * into a permanent password — not even by a silent Ward sign-in on top of
-   * it. Ends the user's other sessions.
-   */
   routes.post("/ward/set-password", async (request, reply) => {
     if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
     const auth = request.auth;
     if (auth === null) return reply.code(401).send({ error: "unauthorized" });
 
-    // The password-change budget, with a slot held until the attempt ends, as
-    // `POST <prefix>/password` holds one. Only a wrong current password fails
-    // it; a first password set after a reauthentication judges no credential,
-    // so that branch, like a malformed body, ends through `release`.
     const address = context.lockoutKey(request);
     const gate = context.lockout.reserveAttempt({ surface: "change_password", address });
     if (!gate.allowed) return tooManyAttempts(reply, gate.retryAfterSeconds);
@@ -750,14 +652,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     }
   });
 
-  /**
-   * "Sign out of Ward too": end this session, and answer the URL of Ward's
-   * end-session endpoint with this session's ID token as the hint, which
-   * makes Ward revoke the Ward session it began with. `{ url: null }` for a
-   * session that did not begin with Ward: it is signed out here, and there is
-   * nothing at Ward to name. When Ward's URL cannot be built (discovery
-   * failing), nothing is ended and the answer is `503 ward_unavailable`.
-   */
   routes.post("/ward/logout", async (request, reply) => {
     if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
     const auth = request.auth;

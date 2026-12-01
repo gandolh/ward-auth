@@ -21,7 +21,6 @@ describe("client registration", () => {
     expect(validRedirectUris(["http://127.4.5.6/cb"])).toBe(true);
     expect(validRedirectUris(["http://[::1]:5173/cb"])).toBe(true);
     expect(validRedirectUris(["http://example.com/cb"])).toBe(false);
-    // Names that only look like loopback are public hosts.
     for (const evil of [
       "http://127.evil.com/cb",
       "http://127.0.0.1.evil.com/cb",

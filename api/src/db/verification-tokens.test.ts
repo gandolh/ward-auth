@@ -61,8 +61,6 @@ describe("verification tokens", () => {
     const { hash } = issue("email_verify", "alice@example.test", yesterday());
 
     expect(consumeVerificationToken(db, hash)).toBeUndefined();
-    // The row is still readable, so a route can say "this link has expired"
-    // rather than "this link was never real".
     expect(findVerificationToken(db, hash)).toBeDefined();
   });
 

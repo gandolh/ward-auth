@@ -16,12 +16,6 @@ import {
   useWardUnlink,
 } from "./hooks.js";
 
-/**
- * The browser client the hooks wrap, driven with a fake `fetch` in Node. There
- * is no DOM here (see vitest.config.ts); the hooks get one render check below,
- * and their logic lives in the client so this is where it is tested.
- */
-
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
@@ -31,7 +25,6 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 
 const alice = { id: "u1", username: "alice", role: "admin", hasPassword: true };
 const session = { origin: "local", expiresAt: 1 };
-/** What a server without Ward configured (or an older one) implies. */
 const noWard = { enabled: false, linked: false };
 
 describe("createAuthClient", () => {
@@ -231,7 +224,6 @@ describe("Sign in with Ward, in the browser", () => {
       result: "linked",
     });
     expect(readWardResult("https://example.com/myapp/").cleaned).toBeUndefined();
-    // Only a code-shaped value is believed.
     expect(readWardResult("https://example.com/?ward_error=%3Cscript%3E").result).toEqual({});
   });
 
@@ -256,7 +248,7 @@ describe("Sign in with Ward, in the browser", () => {
     client.clearWardResult();
     expect(client.getWardResult()).toEqual({ returnTo: "/myapp/login?next=%2Fplan" });
     expect(listener).toHaveBeenCalledTimes(1);
-    client.clearWardResult(); // nothing left to dismiss
+    client.clearWardResult();
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
@@ -272,7 +264,6 @@ describe("Sign in with Ward, in the browser", () => {
       result: {},
       cleaned: "https://example.com/myapp/login",
     });
-    // An error that is not code-shaped carries no path either.
     expect(readWardResult("https://example.com/?ward_error=%3Cscript%3E&ward_return_to=%2Fmyapp%2F").result).toEqual(
       {},
     );
@@ -410,8 +401,6 @@ describe("the hooks", () => {
   });
 
   it("take the account's password to link and unlink", () => {
-    // Checked by the typecheck: an app's `onClick={link.link}` or a call
-    // with no password does not compile.
     expectTypeOf<ReturnType<typeof useWardLink>["link"]>().parameters.toEqualTypeOf<[currentPassword: string]>();
     expectTypeOf<ReturnType<typeof useWardUnlink>["unlink"]>().parameters.toEqualTypeOf<[currentPassword: string]>();
   });

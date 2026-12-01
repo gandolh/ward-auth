@@ -32,7 +32,6 @@ afterEach(() => {
 const inThirtyDays = () => new Date(Date.now() + 30 * 86_400_000).toISOString();
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString();
 
-/** Mint a token the way login does: plaintext out, hash in. */
 function mint(familyId: string, expiresAt = inThirtyDays()): { token: string; hash: string } {
   const token = generateRefreshToken();
   const hash = hashRefreshToken(token);
@@ -98,7 +97,6 @@ describe("reuse detection kills the whole family in one write", () => {
     const third = mint(family);
     const unrelated = mint(newFamilyId());
 
-    // A replay of the already-spent root is the theft signal.
     claimRefreshToken(db, root.hash);
     expect(claimRefreshToken(db, root.hash)).toBeUndefined();
 
@@ -112,7 +110,6 @@ describe("reuse detection kills the whole family in one write", () => {
       expect(claimRefreshToken(db, member.hash)).toBeUndefined();
     }
 
-    // Another login's family is untouched.
     expect(findRefreshToken(db, unrelated.hash)?.revoked_at).toBeNull();
     expect(claimRefreshToken(db, unrelated.hash)).toBeDefined();
   });
@@ -161,13 +158,6 @@ describe("account-wide operations", () => {
     expect(listLiveTokensForSubject(db, subject)).toHaveLength(0);
   });
 
-  /**
-   * "Sign out my other devices" — the only self-serve response available to
-   * somebody who suspects their session was stolen, because owner-issued
-   * accounts have no verified email and therefore no recovery channel
-   * (`corpus/wiki/decisions.md`). It is worthless if it signs the caller out
-   * too, so the spared family is the assertion that matters.
-   */
   describe("revoking every family but one", () => {
     it("leaves the spared family live and kills the rest", () => {
       const mine = newFamilyId();
@@ -195,8 +185,6 @@ describe("account-wide operations", () => {
     });
 
     it("spares every live row in the family, not just the newest", () => {
-      // A raced refresh can leave two live rows in one family inside the grace
-      // window. Both belong to the device being spared.
       const mine = newFamilyId();
       mint(mine);
       mint(mine);

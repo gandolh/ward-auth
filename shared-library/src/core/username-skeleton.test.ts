@@ -3,10 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { usernameSkeleton } from "./username-skeleton.js";
 
-/** What a username looks like, as a key: the same key Ward gives its own accounts. */
-
 describe("usernameSkeleton", () => {
-  /** Escaped, so each fixture says which character it carries. */
   const lookalikes = {
     "Cyrillic а": "аlice",
     "full-width ａ": "ａlice",
@@ -47,7 +44,6 @@ describe("usernameSkeleton", () => {
     const read = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
     const [ours, wards] = await Promise.all([read("./confusables.ts"), read("../../../api/src/db/confusables.ts")]);
 
-    // The two copies differ only in the line naming the module that maps through each.
     const user = / \* in `\.\/[a-z-]+\.ts` uses\./;
     expect(ours).toMatch(user);
     expect(ours.replace(user, "")).toBe(wards.replace(user, ""));

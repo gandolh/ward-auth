@@ -66,7 +66,6 @@ export interface CookieOptions {
 const COOKIE_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const COOKIE_VALUE_PATTERN = /^[!#-+\--:<-[\]-~]*$/;
 
-/** A `Path` attribute: absolute, and nothing that would end the attribute early. */
 const COOKIE_PATH_PATTERN = /^\/[^;\s,]*$/;
 
 /** Whether `name` can be a cookie name. The plugin checks its option at boot. */
@@ -89,8 +88,6 @@ export function serializeCookie(options: CookieOptions): string {
     throw new TypeError(`serializeCookie: unsafe cookie name ${JSON.stringify(options.name)}`);
   }
   if (!COOKIE_VALUE_PATTERN.test(options.value)) {
-    // The value is deliberately not in the message: it is a session token, and
-    // the message ends up in a log.
     throw new TypeError(`serializeCookie: unsafe cookie value for ${options.name}`);
   }
   if (!isValidCookiePath(options.path)) {

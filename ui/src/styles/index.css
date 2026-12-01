@@ -1,35 +1,9 @@
-/*
- * Ward's one stylesheet (base-ui rule 5). The layer order comes first: the
- * first @layer statement fixes the order for the whole page.
- *
- * The intent, from the login UI's spec: "a door, not a lobby." Ward interrupts
- * somebody who was on their way somewhere else, so the sign-in side is
- * near-monochrome, uses one accent once per screen, has generous vertical
- * rhythm and no illustration. It should read as infrastructure that respects
- * you, not as a product introducing itself. There is still no centred card:
- * the sign-in form sits on one card hung off the jamb, left-aligned.
- *
- * One web font, chosen on 2026-11-13 with the redesign (docs/design.md): a
- * self-hosted Albert Sans, the latin subset of the variable file (400 to 700
- * in one download), with `font-display: swap` and a fallback face whose metrics
- * match it, so the page renders at once in the system face and the swap moves
- * nothing. Before that the sign-in path had no web font at all, on the grounds
- * that a font is a render block on the one page whose whole job is to be over
- * in four seconds; swap and the matched fallback answer that. Fragment Mono
- * carries ids and timestamps. There is no entrance motion: the only motion
- * answers something a person did, and prefers-reduced-motion turns it off.
- */
 @layer theme, base, vendor, legacy, components, utilities;
 
 @import "tailwindcss";
 @import "./theme.css";
 @import "@fontsource/fragment-mono/latin-400.css" layer(vendor);
 
-/*
- * Albert Sans: the latin subset of the variable file only (the package's own sheet adds a latin-ext face), and a
- * fallback face that puts a local Arial (or its metric twins) at Albert Sans's width and vertical metrics, measured
- * from the file at its default 400: size-adjust 104.18 %, ascent 950 and descent 250 per 1000 over that.
- */
 @font-face {
   font-family: "Albert Sans Variable";
   font-style: normal;
@@ -50,36 +24,13 @@
   line-gap-override: 0%;
 }
 
-/* The console's utilities are its own stylesheet (pages/console/console.css), which only the lazy console chunk
-   loads, so the sign-in pages download only what they use. */
 @source not "../pages/console";
-/* The browser specs and their config sit in the Vite root too; their strings are no utilities a page uses. */
 @source not "../../e2e";
 @source not "../../playwright.config.ts";
 
-/* The sign-in pages' dark theme is a block of raw colours under data-theme (below), so most utilities follow with no
-   dark: class at all. The variant is for what a colour cannot carry. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/*
- * The console is a surface, not a theme. It declares the raw --ward-* colours
- * itself under [data-ward-surface="console"], so it stays dark whatever
- * data-theme says on <html>. A switch for the public pages must not erase it:
- * the console's spec is to look visibly unlike the ordinary login page.
- */
-
 @layer base {
-  /*
-   * The raw colours. The public pages are a pale limestone ground with white
-   * cards on it: cooler and greyer than a cream, warm enough to sit beside
-   * atrium's paper, mineral enough not to argue with newspapper's ink. All
-   * three text weights clear 4.5:1 on the ground and on a card; --ward-text-faint
-   * at 5.09:1 on the ground is the floor, and the reason that value is not
-   * lighter. The accent is a deep lichen green, desaturated enough to read as a
-   * threshold, dark enough to carry white text at 8.95:1. `danger` is for
-   * destructive confirmations, not for form errors: a wrong password is
-   * ordinary and should not read as an alarm.
-   */
   :root {
     --ward-bg: #e9e8e1;
     --ward-surface: #ffffff;
@@ -94,7 +45,6 @@
     --ward-accent: #2f4a3a;
     --ward-accent-hover: #223829;
     --ward-accent-text: #f5f6f2;
-    /* The checked Theme choice, the one place a public page uses it. */
     --ward-accent-soft: #dfe8e1;
 
     --ward-danger: #8a2e21;
@@ -102,29 +52,17 @@
     --ward-notice: #5e4c0e;
     --ward-notice-surface: #faf2d8;
 
-    /* One elevation for every card, the pass included: a 1 px border plus this. Since 2026-11-13 the groups sit on
-       cards (docs/design.md); before, shadows were "barely", so a door would not look like a dialog. */
     --ward-shadow: 0 1px 2px rgb(25 27 25 / 7%), 0 2px 8px rgb(25 27 25 / 6%);
-    /* The console's confirm dialog only; the public pages do not use it. */
     --ward-shadow-lg: 0 2px 4px rgb(25 27 25 / 6%), 0 14px 34px rgb(25 27 25 / 12%);
-    /* A colour: the focus ring is a solid 2 px outline with a 2 px offset (the rule at the end of this layer). */
     --ward-focus: #2f4a3a;
 
     --ward-max-width: 26rem;
   }
 
-  /* Light on a first visit, even when the system is dark; the switch (src/theme.ts) and the boot script in index.html
-     set data-theme to the one in force, "system" already resolved. */
   :root {
     color-scheme: light;
   }
 
-  /*
-   * The sign-in pages' dark theme: the same lichen and limestone, turned over. Near-black with a green cast (the
-   * console's dark is warmer and amber, and must stay visibly another building), the accent lightened so it carries
-   * dark text, every text weight clear of 4.5:1 on --ward-bg. A card is told from the ground by its lighter surface
-   * and its border, not by a shadow.
-   */
   :root[data-theme="dark"] {
     color-scheme: dark;
 
@@ -153,16 +91,6 @@
     --ward-focus: #a3c2ab;
   }
 
-  /*
-   * The console deliberately does NOT look like the login page. Its spec:
-   * "Make it visibly not the ordinary login page; someone reaching for
-   * break-glass should know they have." That is a safety property, not a style
-   * preference: the console is superuser-only, every route on it changes
-   * authority, and its one credential cannot be revoked or rotated without a
-   * redeploy. It should feel like a different building. A wrapper (or, for a
-   * portalled dialog, the popup itself) carries data-ward-surface="console", and
-   * the same names are re-pointed, so no component needs console-specific code.
-   */
   [data-ward-surface="console"] {
     --ward-bg: #181a1c;
     --ward-surface: #242729;
@@ -177,7 +105,6 @@
     --ward-accent: #c09152;
     --ward-accent-hover: #d0a262;
     --ward-accent-text: #181a1c;
-    /* Always drawn with a 1 px accent edge. */
     --ward-accent-soft: #33291c;
 
     --ward-danger: #e47a66;
@@ -200,16 +127,10 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* The console re-points the tokens on a wrapper inside <body>, so the page
-     ground behind it has to be re-painted too, or the login surface's limestone
-     shows through under a short console page. */
   body:has([data-ward-surface="console"]) {
     background-color: #181a1c;
   }
 
-  /* An element default no utility can reach (Tailwind's reset strips a link to its parent's colour, and a link in
-     prose is the one thing the console draws from nowhere): stated rather than inherited. A utility on a link, the
-     rail's and the wordmark's, still wins, because this sits in the base layer. */
   [data-ward-surface="console"] a {
     color: var(--ward-accent);
     text-decoration-line: underline;
@@ -220,9 +141,6 @@
     color: var(--ward-accent-hover);
   }
 
-  /* An element default no utility can reach: never remove a focus ring, this is
-     a keyboard-first form surface. A solid 2 px outline, 2 px off the element,
-     in the surface's accent: the old 30 % ring measured 1.67:1 on the ground. */
   :focus-visible {
     outline: 2px solid var(--ward-focus);
     outline-offset: 2px;
@@ -231,7 +149,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* The only !important in the UI: it has to beat every utility's duration. */
   *,
   *::before,
   *::after {

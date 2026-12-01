@@ -259,10 +259,6 @@ export async function startWard(): Promise<RealWard> {
   };
 }
 
-// ---------------------------------------------------------------------------
-// A browser: one cookie jar per origin, honouring Path
-// ---------------------------------------------------------------------------
-
 interface StoredCookie {
   value: string;
   path: string;
@@ -374,10 +370,6 @@ export class Browser {
       if (at.origin === this.target.origin && !at.pathname.startsWith(`${this.target.apiPrefix}/`)) {
         return { landed: at, askedForPassword };
       }
-      // Ward's account chooser, offering a session from before this sign-in:
-      // the person picks "Continue as <name>". Whether it shows depends on
-      // the provider's whole-second clock, so a silent sign-in meets it only
-      // when the second ticks between the earlier sign-in and this one.
       if (at.origin === WARD_ORIGIN && at.pathname === "/ward/login" && at.searchParams.get("choose") === "1") {
         next = `${WARD_ORIGIN}${WARD_PREFIX}/refresh/oidc/${at.searchParams.get("oidc")}/continue`;
         continue;
@@ -386,13 +378,11 @@ export class Browser {
         askedForPassword = true;
         if (username === undefined) throw new Error("Ward asked for a password; no username given");
         await this.signInAtWard(username);
-        // What Ward's login page does after a successful sign-in.
         next = `${WARD_ORIGIN}${WARD_PREFIX}/refresh/oidc/${at.searchParams.get("oidc")}`;
         continue;
       }
 
       let response = await this.request("GET", next);
-      // The provider's self-submitting form: do what its script would.
       if (response.statusCode === 200 && /document\.forms\[0\]\.submit/.test(response.body)) {
         const action = /<form method="post" action="([^"]+)"/.exec(response.body)?.[1];
         if (action === undefined) throw new Error(`${next}: the self-submitting form has no action`);

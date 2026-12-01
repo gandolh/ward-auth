@@ -22,18 +22,6 @@ import { generateClientKeyPair } from "../../oidc/client-keygen.js";
 import { CLIENT_ASSERTION_TYPE } from "../../oidc/client-auth.js";
 import { sessionStatusRoutes } from "./status.js";
 
-/**
- * `POST /session-status` against a Fastify instance this file builds and an
- * in-memory database. The route takes its database and issuer as options, so
- * nothing here imports `config.ts`. What a real `buildApp()` does with the
- * route is `session-status-app.test.ts`.
- *
- * Each "turns inactive" test ends a Ward session the way the real code does:
- * sign-out is `revokeFamily(.., "logout")`, a console revoke is the same with
- * `"admin"`, a password reset is `setPasswordHash` plus `revokeAllForSubject`
- * (`features/admin/accounts.ts`, `features/account/routes.ts`).
- */
-
 const ISSUER = "https://ward.test/ward-api/oidc";
 const INACTIVE_BYTES = '{"active":false}';
 
@@ -43,8 +31,8 @@ let atriumKey: JWK;
 let prmKey: JWK;
 let strangerKey: JWK;
 
-let alice: UserRow; // an atrium admin
-let bob: UserRow; // an atrium user
+let alice: UserRow;
+let bob: UserRow;
 
 async function keyPair(): Promise<{ privateJwk: JWK; publicJwk: JWK }> {
   const pair = await generateClientKeyPair();
@@ -59,7 +47,6 @@ async function register(slug: string, publicJwk: JWK): Promise<void> {
   });
 }
 
-/** What an app's server signs: the same assertion it presents at the token endpoint. */
 async function assertion(
   key: JWK,
   claims: {
@@ -82,7 +69,6 @@ async function assertion(
     .sign(await importJWK(key, "EdDSA"));
 }
 
-/** A live Ward session for `user`: one refresh row in a fresh family. */
 function signIn(user: UserRow, expiresAt = new Date(Date.now() + 3_600_000).toISOString()): string {
   const familyId = newFamilyId();
   insertRefreshToken(db, {
@@ -102,7 +88,6 @@ async function ask(body: unknown, on: FastifyInstance = app): Promise<LightMyReq
   });
 }
 
-/** A well-formed, correctly authenticated call from atrium. */
 async function status(
   wardSid: string,
   subject: string,
@@ -171,8 +156,6 @@ describe("a live session", () => {
   });
 
   it("answers for the calling client's app, whatever the body says", async () => {
-    // alice holds atrium only. prm's client asking about her is "no grant",
-    // and naming atrium in the body does not borrow atrium's grant.
     const sid = signIn(alice);
     const asPrm = await status(sid, alice.subject, { app: "atrium", appSlug: "atrium" }, prmKey, "prm");
     expect(asPrm.body).toBe(INACTIVE_BYTES);
@@ -257,8 +240,6 @@ describe("what turns active false", () => {
   });
 
   it("a subject that is not the family's", async () => {
-    // bob holds an atrium grant and a live session of his own; alice's family
-    // is not his.
     const alices = signIn(alice);
     signIn(bob);
     expect((await status(alices, bob.subject)).body).toBe(INACTIVE_BYTES);

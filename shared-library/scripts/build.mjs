@@ -1,26 +1,3 @@
-/**
- * Build the two bundles and their two declaration files into `dist/`.
- *
- * - `ward-auth.js` / `ward-auth.d.ts`             from `src/index.ts` (server)
- * - `ward-auth-react.js` / `ward-auth-react.d.ts` from `src/react/index.ts` (hooks)
- *
- * **Rollup, with TypeScript's own transpiler, for the JavaScript.** One ES
- * module per entry, third-party code bundled in (node-resolve), Fastify, React
- * and `node:` built-ins left as imports. **Not minified, and the comments
- * kept**: this is security code an app owner must be able to read, step
- * through and diff between versions, and the comments are where the reasons
- * live — the dummy hash, the forwarded-address key, the cookie attributes.
- * esbuild was the first choice and was dropped for exactly this: it strips
- * every comment it does not consider a licence. **No source maps**, which
- * would carry build paths.
- *
- * **rollup-plugin-dts for the types**, because a vendored copy holds one
- * `.d.ts` per bundle and `tsc` emits one per source file.
- *
- * Run with `npm run build --workspace=shared-library`; `vendor.mjs` calls
- * `build()` directly.
- */
-
 import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -34,10 +11,8 @@ import ts from "typescript";
 export const LIBRARY_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const DIST = join(LIBRARY_ROOT, "dist");
 
-/** Never bundled: the app brings its own. */
 const PEERS = ["fastify", "react", "react/jsx-runtime"];
 
-/** Peers and Node built-ins stay imports; everything else is bundled in. */
 function isExternal(id) {
   return PEERS.includes(id) || id.startsWith("node:");
 }
@@ -52,11 +27,6 @@ export async function readVersion() {
   return manifest.version;
 }
 
-/**
- * Our own `.ts` sources: resolve the `./x.js` specifiers NodeNext requires to
- * the `.ts` file beside them, and strip the types with `transpileModule`,
- * which — unlike esbuild — keeps every comment.
- */
 function typescriptSources() {
   return {
     name: "ward-typescript",
@@ -101,7 +71,6 @@ export async function build() {
       external: isExternal,
       plugins: [typescriptSources(), nodeResolve({ preferBuiltins: true })],
       onwarn(warning, warn) {
-        // A warning is a build problem in a security bundle; make it loud.
         warn(warning);
         process.exitCode = 1;
       },

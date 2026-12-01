@@ -1,29 +1,3 @@
-/**
- * The apps registry: the list, and the form that registers a new one.
- *
- * ## Registration is one decision, not two errors
- *
- * Ward refuses to open an app to public self-registration without being told,
- * in the same request, what role a stranger gets — `baseline_role_required` —
- * and it equally refuses a baseline role on a closed app,
- * `baseline_role_requires_open`. Those are two ways of saying that "open" and
- * "confers what?" are halves of one decision.
- *
- * So the form joins them: ticking the box reveals a required role field, and
- * neither can be submitted without the other. An operator should never meet
- * either error, and the API's refusal is the backstop rather than the interface.
- *
- * ## Opening registration is confirmed
- *
- * Turning the flag on opens an anonymous write surface on the public internet.
- * That must not be a stray click, so it is behind a confirmation that names the
- * app, the role, and what a stranger will be able to do — here on creation, and
- * on the app's own page for a later flip.
- *
- * After a registration the form closes, so focus goes to the heading once the
- * list has reloaded (`focus-after-write.ts`), whether or not it was confirmed.
- */
-
 import * as Collapsible from "./ui/Collapsible.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -159,7 +133,6 @@ function AppTable({ apps, basePath }: { apps: AppView[]; basePath: string }): Re
   );
 }
 
-/** The `data-wc-focus` key of the form's submit, gone once the form closes. */
 const REGISTER_FOCUS = "register-app";
 
 function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element {
@@ -176,8 +149,6 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
         consoleApi.createApp({
           slug,
           name,
-          // Both fields, or neither. The API refuses the halves separately and
-          // the form never assembles a half.
           ...(open ? { publicRegistration: true, baselineRole } : {}),
         }),
       (app) =>
@@ -199,7 +170,6 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
     event.preventDefault();
     if (slug === "" || name === "") return;
     if (open) {
-      // The one path through this form that needs a deliberate second step.
       setConfirming(true);
       return;
     }

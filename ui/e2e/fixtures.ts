@@ -14,15 +14,6 @@ import type {
 } from "../src/console-api";
 import type { AccountResult, OpenAppView, SessionResult } from "../src/lib/api";
 
-/**
- * Ward's stand-in for the browser specs: every `/ward-api` request is answered here, so no Ward runs and nothing
- * reaches the API port. The data is the redesign board's: five invented accounts (their subjects as the board's
- * capture drew them), four apps and nine grants, created at 17:04 on 12 Nov 2026, with the browser's clock frozen
- * at 10:00 that day, as the board's capture was. The shapes are the UI's own reply types, so a change to one fails
- * the typecheck here.
- */
-
-/** The browser's clock for every spec: 12 Nov 2026, 10:00 UTC. */
 const NOW = Date.UTC(2026, 10, 12, 10, 0, 0);
 
 const CREATED = "2026-11-12T17:04:00.000Z";
@@ -44,7 +35,6 @@ const APP_NAMES = [
   ["lantern", "Lantern"],
 ] as const;
 
-/** [username, app, role]: alex reaches satchel and shelfmark as a user, as the board draws. */
 const GRANTS = [
   ["alex", "satchel", "user"],
   ["alex", "shelfmark", "user"],
@@ -97,7 +87,6 @@ const CONSOLE_SESSION: ConsoleSessionView = {
   idleTimeoutSeconds: 900,
 };
 
-/** What Ward's audit log holds after the seed: the apps, the accounts, the grants, then this console sign-in. */
 function auditRows(): AuditRowView[] {
   const seed = "d29d8c8c7f441d71078c2a92011a3f93";
   const rows: Omit<AuditRowView, "id">[] = [
@@ -146,11 +135,8 @@ function auditRows(): AuditRowView[] {
 }
 
 export interface Stub {
-  /** The public side's session: alex signed in, or nobody. */
   signedIn?: boolean;
-  /** A console session is open. */
   console?: boolean;
-  /** Shelfmark takes public signups (the register form's screen). */
   openApps?: boolean;
 }
 
@@ -158,7 +144,6 @@ function json(route: Route, status: number, body: unknown): Promise<void> {
   return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 
-/** Answers `/ward-api` from the fixtures above, and freezes the browser's clock. */
 export async function stubWard(page: Page, stub: Stub = {}): Promise<void> {
   await page.clock.setFixedTime(NOW);
   await page.route("**/ward-api/**", async (route) => {

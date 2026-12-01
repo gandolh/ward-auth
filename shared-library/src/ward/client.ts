@@ -2,8 +2,6 @@ import { isIP } from "node:net";
 
 import * as oidc from "openid-client";
 
-// Ward's own words for a cancel, from the server's source: the build copies the constant into the bundle, and nothing
-// else from `api/` reaches it.
 import { DENIAL_DESCRIPTIONS } from "../../../api/src/oidc/denials.js";
 import { WardConfigurationError, WardSignInError, WardUnavailableError } from "./errors.js";
 import { CLIENT_ASSERTION_TYPE, importClientKey, signClientAssertion, type ClientKey } from "./key.js";
@@ -201,10 +199,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
   const notifyTimeoutMs = options.notifyTimeoutMs ?? DEFAULT_NOTIFY_TIMEOUT_MS;
   const now = options.now ?? (() => Date.now());
 
-  // -------------------------------------------------------------------------
-  // Discovery, once
-  // -------------------------------------------------------------------------
-
   let configuration: Promise<oidc.Configuration> | undefined;
 
   function discover(): Promise<oidc.Configuration> {
@@ -216,7 +210,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
         { id_token_signed_response_alg: "EdDSA" },
         oidc.PrivateKeyJwt({ key: key.privateKey, kid: key.kid }),
         {
-          // Plain HTTP is allowed only for a loopback issuer, checked above.
           execute: insecure ? [oidc.allowInsecureRequests] : [],
           [oidc.customFetch]: fetchImpl,
           timeout: Math.max(1, Math.ceil(timeoutMs / 1000)),
@@ -227,17 +220,12 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
         return config;
       })
       .catch((error: unknown) => {
-        // Not cached: the next request tries again.
         if (configuration === attempt) configuration = undefined;
         throw discoveryError(error);
       });
     configuration = attempt;
     return attempt;
   }
-
-  // -------------------------------------------------------------------------
-  // The 30-second check
-  // -------------------------------------------------------------------------
 
   const statusCache = new Map<string, { status: WardSessionStatus; expiresAt: number }>();
   const statusInflight = new Map<string, Promise<WardSessionStatus>>();
@@ -273,8 +261,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
 
     const request = askSessionStatus(wardSid, subject)
       .then((status) => {
-        // Only answers are cached. A failure is not: the next request asks
-        // again, so a session resumes as soon as Ward is back.
         statusCache.set(cacheKey, {
           status,
           expiresAt: now() + SESSION_STATUS_CACHE_SECONDS * 1000,
@@ -287,7 +273,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
     return request;
   }
 
-  /** Keep the cache bounded on a long-lived server: drop expired entries now and then. */
   function pruneStatusCache(): void {
     if (statusCache.size < 1_000) return;
     const at = now();
@@ -295,10 +280,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
       if (entry.expiresAt <= at) statusCache.delete(cacheKey);
     }
   }
-
-  // -------------------------------------------------------------------------
-  // HTTP to Ward's own endpoints
-  // -------------------------------------------------------------------------
 
   async function post(url: string, body: string, ms: number, what: string): Promise<Response> {
     try {
@@ -336,8 +317,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
 
   function discoveryError(error: unknown): WardUnavailableError {
     if (error instanceof oidc.ClientError && error.code === "OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED") {
-      // Ward answered, but its metadata names another issuer: WARD_OIDC_ISSUER
-      // is not what Ward was configured with.
       return new WardConfigurationError(
         "Ward's discovery document names a different issuer. Check WARD_OIDC_ISSUER " +
           "against Ward's own WARD_OIDC_ISSUER.",
@@ -348,8 +327,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
       cause: error,
     });
   }
-
-  // -------------------------------------------------------------------------
 
   return {
     issuer: issuerString,
@@ -382,10 +359,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
         throw signInErrorFor(error);
       }
 
-      // The URL the browser was sent to, as the browser saw it: the configured
-      // redirect URI plus the query Fastify received. `openid-client` derives
-      // the token request's `redirect_uri` from it, which must match the
-      // authorization request's exactly.
       const currentUrl = new URL(redirectUri);
       currentUrl.search = search;
 
@@ -437,7 +410,6 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
       const body = JSON.stringify({
         client_assertion_type: CLIENT_ASSERTION_TYPE,
         client_assertion: await signClientAssertion(key, clientId, issuerString),
-        // Exactly these three beside the credential: Ward refuses any other key.
         subject: input.subject,
         mailSubject: input.mailSubject,
         text: input.text,
@@ -523,8 +495,6 @@ export function signInErrorFor(error: unknown): WardSignInError {
     }
     return new WardSignInError("invalid_callback", error.message, { cause: error });
   }
-  // A failed `fetch` is a bare TypeError ("fetch failed"); an argument error
-  // from the library carries an ERR_ code and is a bug, reported as such.
   if (error instanceof TypeError && !("code" in error)) {
     return new WardSignInError("ward_unavailable", error.message, { cause: error });
   }
@@ -582,10 +552,6 @@ function parseHttpUrl(value: string, name: string): URL {
   return url;
 }
 
-/**
- * `localhost`, `::1`, or an IPv4 literal in 127.0.0.0/8. Never a prefix match
- * on the name: `127.evil.example` is a public host.
- */
 function isLoopback(hostname: string): boolean {
   const host = hostname.toLowerCase();
   if (host === "localhost" || host === "[::1]" || host === "::1") return true;

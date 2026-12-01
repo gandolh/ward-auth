@@ -1,9 +1,3 @@
-/*
- * The console's utilities, in their own stylesheet: the chunk of the console loads it, and the sign-in pages never do
- * (decision of 2026-11-10, the sign-in side's CSS budget of about 5 kB gzipped). It holds only utilities. The theme
- * and the base layer come from styles/index.css, which the entry already loaded, and the layer order below is that
- * file's, so the two sheets meet in the same layers.
- */
 @layer theme, base, vendor, legacy, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme) reference;

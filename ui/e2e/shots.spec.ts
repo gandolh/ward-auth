@@ -6,12 +6,6 @@ import { expect, test } from "@playwright/test";
 import { open } from "./open";
 import { DRAWN, SCREENS } from "./screens";
 
-/*
- * Screenshots for comparing the build with the board's comps, written outside the repo:
- * `SHOTS_DIR=<dir> npx playwright test shots --workers=2`. Without SHOTS_DIR the spec is skipped. Each drawn
- * screen at 1280x800 and 390x844 in both themes, every other screen once per width; `<screen>-<theme>-<width>.png`.
- * It also measures what the board's rulings name: the reach heading's y on the phone, and the folds.
- */
 const dir = process.env["SHOTS_DIR"];
 
 test.skip(dir === undefined, "SHOTS_DIR is not set");

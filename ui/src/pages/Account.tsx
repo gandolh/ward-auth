@@ -22,56 +22,9 @@ import { deadlineIn, useCountdown } from "../lib/use-countdown.js";
 import { formatWait } from "../lib/wait.js";
 import { readSession, type Session } from "../lib/session.js";
 
-/** A label in the pass: small and faint, 4 px above its value. */
 const passLabel = "mb-1 block text-xs text-ward-text-faint";
 
-/** The pass's own titles sit a little tighter on a phone, where the pass wants the first screen. */
 const passTitle = "mb-2 text-lg font-semibold text-ward-text max-sm:mb-1";
-
-/**
- * `/account` — self-service, and deliberately minimal.
- *
- * Four things live here:
- *
- * | Asked for | Built against |
- * |---|---|
- * | See my own grants | `GET /session` |
- * | See my own email and its verification state | `GET /account` |
- * | Change my password | `POST /account/password` |
- * | Sign out my other devices | `POST /account/sessions/revoke-others` |
- *
- * What is deliberately *not* done for the password change is calling
- * `POST /console/accounts/:subject/password` — that route is superuser-only,
- * so it would either answer `401` or require the break-glass credential to be
- * sitting in somebody's browser, and it takes no current password, which is
- * the entire security property a self-service change has.
- *
- * ## Nothing here is about anybody else
- *
- * No account list, no grant editing, no other person's existence acknowledged.
- * That is the console and it is superuser-only. The strongest version of the
- * rule is structural rather than a review note: every source of identity on
- * this page — `/session`, `/account`, `/account/password`,
- * `/account/sessions/revoke-others` — answers **for the caller's own cookie**
- * and cannot be pointed at a subject. There is no parameter to tamper with.
- *
- * ## Signing out is not the same as signing out everywhere
- *
- * `POST /logout` revokes the presented token's family and only that family, so
- * other devices keep working — deliberately, so that signing out of a shared
- * laptop does not sign you out of your phone. Which is also why "sign out my
- * other devices" is a genuinely different operation and not this call with a
- * flag on it.
- *
- * ## A `401 unauthorized` from any of these is a sign-out, not an error
- *
- * `/account`, `/account/password` and `/account/sessions/revoke-others` all
- * answer `401 {"error":"unauthorized"}` for a session that has died since the
- * page loaded — a revoked session, an expired one nothing has refreshed yet.
- * Every component below that calls one of them is handed `onSignedOut` and
- * calls it on that code rather than rendering "that didn't work", which is
- * what a page that treated a dead session as a bug would say.
- */
 
 function passwordMessage(code: WardErrorCode): string {
   switch (code) {
@@ -97,15 +50,6 @@ export function Account(): React.JSX.Element {
 
   useEffect(load, [load]);
 
-  /**
-   * Drop straight to the signed-out screen, with no round trip.
-   *
-   * Handed to every component below that calls `/account`,
-   * `/account/password` or `/account/sessions/revoke-others`, for a `401
-   * unauthorized` on any of them: the session already died, so re-asking
-   * `readSession` would only spend a request to learn what the failing call
-   * already said.
-   */
   const signOut = useCallback(() => {
     setSession({ status: "signed-out" });
   }, []);
@@ -131,14 +75,6 @@ export function Account(): React.JSX.Element {
   }
 
   if (session.status === "signed-out") {
-    /**
-     * Rendered rather than redirected.
-     *
-     * An automatic bounce to the login form is the same pixels as a session
-     * that silently expired while somebody was reading, and it loses the one
-     * fact worth knowing: nothing went wrong, the session simply ended. The
-     * link carries `?next=/account`, so signing in comes back here.
-     */
     return (
       <Threshold
         heading="You're signed out"
@@ -157,14 +93,6 @@ export function Account(): React.JSX.Element {
   return <SignedIn session={session} onSignedOut={signOut} />;
 }
 
-/**
- * The caller's own record, loaded once per sign-in.
- *
- * `"off"` when `CAN_READ_OWN_EMAIL` is false, so a caller can render exactly
- * as if the flag did not exist rather than branching on both a flag and a
- * load state. A `401 unauthorized` here calls `onSignedOut` rather than
- * setting `"failed"` — see the module docblock.
- */
 type OwnAccount =
   { state: "off" } | { state: "loading" } | { state: "ready"; data: AccountResult } | { state: "failed" };
 
@@ -205,24 +133,10 @@ function SignedIn({
   const grants = Object.entries(session.grants);
   const account = useOwnAccount(onSignedOut);
 
-  /**
-   * An app's display name, from the one public list Ward serves (apps open to
-   * registration), or its slug. There is no public endpoint naming every app,
-   * and the slug is what the console and the apps call it anyway.
-   */
   const openApps = useOpenApps();
   const appName = (slug: string): string =>
     (Array.isArray(openApps) ? openApps.find((app) => app.slug === slug)?.name : undefined) ?? slug;
 
-  /**
-   * The unverified-address prompt.
-   *
-   * Only rendered once `GET /account` has actually answered, and only when
-   * there is an address to confirm at all — an owner-issued account's `email`
-   * is `null`, and there is nothing to nag about there. Sourced from the
-   * account's own record rather than from what `/login` said earlier in the
-   * page's lifetime, so it is still correct after a reload.
-   */
   const unverified = account.state === "ready" && account.data.email !== null && !account.data.emailVerified;
 
   return (
@@ -241,10 +155,6 @@ function SignedIn({
         </div>
       )}
 
-      {/*
-        The pass beside the page: who you are and Sign out in one card, held in view (sticky) while the column of
-        cards beside it scrolls. Below 900 px it is the first card of one column, and nothing is sticky.
-      */}
       <div className="grid items-start gap-6 max-sm:gap-4 min-[56.25rem]:grid-cols-[var(--container-ward-pass)_minmax(0,40rem)]">
         <section
           aria-labelledby="ward-who"
@@ -257,12 +167,6 @@ function SignedIn({
             <dt className={passLabel}>Username</dt>
             <dd className="mb-4 text-xl font-bold tracking-[-0.01em] wrap-anywhere max-sm:mb-3">{session.username}</dd>
             <dt className={passLabel}>Account id</dt>
-            {/*
-              The subject. Shown because it is the id every app in the estate keys
-              your data on, so it is the one string worth quoting when something has
-              gone wrong somewhere else. Monospace because it is meant to be read
-              character by character.
-            */}
             <dd className="mb-4 font-ward-mono text-ward-mono wrap-anywhere max-sm:mb-3 max-sm:text-xs max-sm:tracking-[-0.02em]">
               {session.subject}
             </dd>
@@ -294,7 +198,6 @@ function SignedIn({
             ) : (
               <>
                 <p className={note}>Read-only. Changing any of this is done by whoever runs the estate.</p>
-                {/* Read-only, so plain text: no chip, pill or edge on a role, nothing that looks clickable. */}
                 <ul className="mt-4 border-t border-ward-border max-sm:mt-3">
                   {grants.map(([slug, roles]) => (
                     <li
@@ -328,24 +231,6 @@ function SignedIn({
   );
 }
 
-/**
- * Change password.
- *
- * Three fields, the right `autoComplete` values, the current password
- * required, errors bound with `aria-describedby`, behind
- * `CAN_CHANGE_OWN_PASSWORD`.
- *
- * The current password is required by the form and by the route. It is not
- * ceremony: without it, an XSS anywhere on the estate's single origin — or a
- * borrowed unlocked laptop — becomes a permanent account takeover, and there
- * is no recovery channel behind an owner-issued account to take it back with.
- *
- * `POST /account/password` runs on **its own lockout budget**, separate from
- * `/login`'s, so a `429` here is answered with its own countdown rather than
- * `passwordMessage`'s generic line — and the copy says plainly that signing in
- * still works, because a person reading "too many attempts" right after
- * typing a password has every reason to assume the worst.
- */
 function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX.Element {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -363,9 +248,6 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
     event.preventDefault();
     if (busy || lockedOut) return;
 
-    // Checked here because the API cannot: it receives one new password and has
-    // no way to know somebody mistyped it twice the same way. This is the only
-    // client-side rule on this form.
     if (next !== confirm) {
       setMismatch(true);
       setFailure(undefined);
@@ -445,7 +327,6 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
                 setCurrent(event.target.value);
               }}
             />
-            {/* The new password and its repeat side by side, one column below 640 px. */}
             <div className="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1">
               <Field
                 id="ward-new-password"
@@ -493,15 +374,6 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
   );
 }
 
-/**
- * Sign out my other devices.
- *
- * This is the item on the self-service page that earns its place on a specific
- * argument, and the argument is worth repeating where the control is: an
- * owner-issued account has no verified email and therefore **no recovery
- * channel**, so this is the only self-serve move available to somebody who
- * thinks their session has been stolen.
- */
 function OtherDevices({ onSignedOut }: { onSignedOut: () => void }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [revoked, setRevoked] = useState<number | undefined>();
@@ -577,18 +449,6 @@ function OtherDevices({ onSignedOut }: { onSignedOut: () => void }): React.JSX.E
   );
 }
 
-/**
- * Sign out of this device. The one destructive thing on this page that works.
- *
- * `/logout` always answers `204`, so there is no failure branch to render —
- * only a network failure, and the honest response to that is to send the person
- * to the login page anyway, because the local cookies are the only thing that
- * mattered and Ward will refuse them on the next call regardless.
- *
- * A **full navigation**, not a router push: signing out has to leave the SPA so
- * that nothing in memory outlives the session. `location.replace` rather than
- * `assign`, so Back does not land on a signed-out account page.
- */
 function SignOut({ username }: { username: string }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
 
@@ -606,7 +466,6 @@ function SignOut({ username }: { username: string }): React.JSX.Element {
   return (
     <>
       <h2 className={passTitle}>Sign out</h2>
-      {/* On a phone the caption and the button share a row. */}
       <div className="max-sm:flex max-sm:items-center max-sm:gap-3">
         <p className={note}>Ends this session only, on this device. Signed in as {username}.</p>
         <button

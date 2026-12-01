@@ -2,16 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { errorCodeFrom, retryAfterFrom } from "./api.js";
 
-/**
- * The error mapping, which is the part of `api.ts` that has to stay in step
- * with the API and the part with no DOM in it.
- *
- * The property under test is not "codes are copied correctly" — a test cannot
- * check that against a file it does not import. It is that **an unrecognised
- * code becomes `unexpected`** rather than being passed through, because a page
- * that renders whatever string arrived would eventually render
- * `{"error":"SQLITE_CONSTRAINT_UNIQUE"}` at a person.
- */
 describe("errorCodeFrom", () => {
   const known = [
     "invalid_request",
@@ -44,8 +34,6 @@ describe("errorCodeFrom", () => {
     { body: { error: null }, why: "an explicitly null error field" },
     { body: "invalid_credentials", why: "the code as a bare string, not in an object" },
     { body: ["invalid_credentials"], why: "an array" },
-    // The prototype-pollution shape, in case a body ever reaches this from
-    // somewhere less trusted than Ward.
     { body: { __proto__: { error: "invalid_credentials" } }, why: "an inherited error field" },
   ];
 
@@ -56,11 +44,6 @@ describe("errorCodeFrom", () => {
   }
 });
 
-/**
- * `retryAfterSeconds` drives a disabled submit button, so a bad value either
- * unlocks the form immediately or locks it for a week. Both are worse than the
- * API's real ceiling, which is minutes.
- */
 describe("retryAfterFrom", () => {
   const rows: ReadonlyArray<{ body: unknown; expected: number; why: string }> = [
     { body: { retryAfterSeconds: 42 }, expected: 42, why: "the ordinary case" },

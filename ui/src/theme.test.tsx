@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeSwitch } from "./components/ThemeSwitch.js";
 import { getTheme, readTheme, resolveTheme, setTheme, startTheme } from "./theme.js";
 
-/** A matchMedia whose answer a test can change, and whose listeners it can fire. */
 function stubSystem(initialDark: boolean): { setDark: (dark: boolean) => void } {
   let dark = initialDark;
   const listeners = new Set<() => void>();

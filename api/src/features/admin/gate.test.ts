@@ -19,28 +19,6 @@ import { adminAuditRoutes } from "./audit.js";
 import { adminGrantsRoutes } from "./grants.js";
 import { adminSessionsRoutes } from "./sessions.js";
 
-/**
- * **The single most important test of the admin surface.**
- *
- * No route on the admin surface is reachable with an ordinary account's access
- * token, however many grants it holds. There is no `ward:admin` grant and
- * nothing replaces it: `decisions-admin.md` records that console access cannot
- * be delegated, and that `ward:admin` as an ordinary grant was rejected
- * precisely because it leaves the estate one bad revoke away from nobody being
- * able to grant anything.
- *
- * The token minted here is **real** — signed with a real key by
- * `mintAccessToken`, for an account holding admin grants in every seeded app.
- * A test that fabricated a string would prove only that a fabricated string is
- * rejected.
- *
- * The rejection is structural rather than a check that could be forgotten. The
- * guard reads exactly one cookie (`ward_console`) and looks the value up in an
- * in-process map of opaque session tokens; a JWT is not in that map, there is no
- * signature to verify and no `sub` to trust. So every presentation below fails
- * for the same reason and answers the same bytes.
- */
-
 let dir: string;
 let db: Database.Database;
 let app: FastifyInstance;
@@ -57,8 +35,6 @@ beforeAll(async () => {
   process.env["WARD_ADMIN_PASSWORD"] = "a-long-random-break-glass-password";
   process.env["WARD_SIGNING_KEY_PATH"] = join(dir, "signing-key.pem");
   process.env["WARD_PUBLIC_ORIGIN"] = "https://gandolh.ro";
-  // Mail is part of the required environment contract. `file`
-  // transport needs no SMTP credentials, which is the point of having a mode.
   process.env["WARD_MAIL_TRANSPORT"] = "file";
   process.env["WARD_MAIL_FILE_DIR"] = "api/mail-outbox";
   process.env["WARD_MAIL_FROM"] = "ward@gandolh.ro";
@@ -69,8 +45,6 @@ beforeAll(async () => {
   db = freshDb();
   seedApps(db);
 
-  // An account with as much authority as this estate can express: every role in
-  // every app. It still cannot reach the console.
   subject = seedUser(db, "cristian").subject;
   const roles = ["user", "admin", "owner"];
   const seeded = listApps(db);
@@ -79,8 +53,6 @@ beforeAll(async () => {
       grantRole(db, { subject, appSlug: row.slug, role, grantedBy: SUPERUSER_ACTOR });
     }
   }
-  // Derived, not hardcoded — the point of the fixture is "every role in every
-  // app", and that should not need editing each time the estate gains one.
   const granted = listGrantsForSubject(db, subject).length;
   if (granted !== seeded.length * roles.length) {
     throw new Error(`the fixture holds ${granted} grants, not every role in every app`);
@@ -106,7 +78,6 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-/** Every write on this surface, and every read. */
 const routes = [
   { method: "GET" as const, url: "/console/apps" },
   { method: "POST" as const, url: "/console/apps", payload: { slug: "orchard", name: "Orchard" } },
@@ -157,11 +128,6 @@ const routes = [
 
 it("refuses an ordinary account's real access token, however it is presented", async () => {
   for (const route of routes) {
-    /**
-     * Four presentations, all of which a plausible attacker would try: the
-     * session cookie the token actually lives in, a `Bearer` header, the token
-     * stuffed into the console cookie, and both cookies at once.
-     */
     const presentations = [
       { cookie: `ward_session=${accessToken}` },
       { authorization: `Bearer ${accessToken}` },
@@ -173,19 +139,13 @@ it("refuses an ordinary account's real access token, however it is presented", a
       const response = await app.inject({ ...route, headers });
 
       expect(response.statusCode, `${route.method} ${route.url}`).toBe(401);
-      // Byte-identical to a request with no credential at all.
       expect(response.json()).toEqual({ error: "unauthorized" });
       expect(response.headers["cache-control"]).toBe("no-store");
-      // No `WWW-Authenticate`: there is no HTTP auth scheme in play, and a
-      // browser would answer one with a native credential prompt.
       expect(response.headers["www-authenticate"]).toBeUndefined();
     }
   }
 
-  // And nothing happened. Not one app created, not one grant issued, not one
-  // account made, not one audit row written.
   expect(listApps(db).map((row) => row.slug)).toEqual(["atrium", "imbatranimos", "newspapper", "prm", "sports-app"]);
-  // Unchanged from the fixture: the refused requests wrote nothing.
   expect(listGrantsForSubject(db, subject)).toHaveLength(listApps(db).length * 3);
   expect(findUserByUsername(db, "intruder")).toBeUndefined();
   expect(listAudit(db)).toHaveLength(0);
@@ -199,12 +159,6 @@ it("answers the same 401 for a request with no credential at all", async () => {
   }
 });
 
-/**
- * The guard's 401 goes out as the guard wrote it, on every admin route. A
- * response schema encodes every reply on a status it declares, so a route that
- * declared a 401 the guard sends would rewrite (or 500) the guard's body; none
- * may, and this fails if one does.
- */
 it("sends the guard's 401 byte for byte on every admin route", async () => {
   for (const route of routes) {
     const response = await app.inject(route);
@@ -213,12 +167,6 @@ it("sends the guard's 401 byte for byte on every admin route", async () => {
   }
 });
 
-/**
- * The guard runs before the request is judged: a signed-out caller's malformed
- * query, parameter or body is a 401, never a 400 that would tell it the route
- * exists and what it expects. A body that isn't JSON at all stays Fastify's own
- * 400, which comes before any hook, as it did when the routes parsed by hand.
- */
 it("answers a signed-out caller's malformed request with the 401, not a 400", async () => {
   const malformed = [
     { method: "GET" as const, url: "/console/accounts?limit=0" },

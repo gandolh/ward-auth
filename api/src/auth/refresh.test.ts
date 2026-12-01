@@ -16,13 +16,6 @@ import {
   usableAccount,
 } from "./refresh.js";
 
-/**
- * The rotation protocol against a real `:memory:` database.
- *
- * `openDatabase(":memory:")` via `freshDb()`, never `getDb()` — `getDb`
- * resolves `WARD_DB_PATH` and would open the real database on disk.
- */
-
 let db: Database.Database;
 let subject: string;
 
@@ -35,16 +28,6 @@ afterEach(() => {
   db.close();
 });
 
-/**
- * A clock past the race grace window.
- *
- * A replay is only read as theft once the family's live tip is older than
- * `REFRESH_RACE_GRACE_SECONDS` — inside that window it is two tabs firing at
- * once, and killing the family there is the bug this constant exists to fix. So
- * every theft case below presents its stale token from a moment *after* the
- * window, which is also what a real thief does: nobody steals a cookie and uses
- * it in the same tick as its owner.
- */
 function afterGrace(): Date {
   return new Date(Date.now() + (REFRESH_RACE_GRACE_SECONDS + 1) * 1000);
 }
@@ -53,10 +36,9 @@ describe("issueRefreshToken", () => {
   it("stores only the hash, never the token", () => {
     const issued = issueRefreshToken(db, subject);
 
-    expect(issued.token).toMatch(/^[0-9a-f]{64}$/); // 32 random bytes, hex
+    expect(issued.token).toMatch(/^[0-9a-f]{64}$/);
     expect(issued.row.token_hash).toBe(hashRefreshToken(issued.token));
 
-    // The plaintext appears nowhere in the table.
     const dump = JSON.stringify(db.prepare("SELECT * FROM refresh_tokens").all());
     expect(dump).not.toContain(issued.token);
     expect(dump).toContain(issued.row.token_hash);
@@ -89,13 +71,10 @@ describe("rotateRefreshToken — the happy path", () => {
     expect(outcome.refreshToken).not.toBe(r1.token);
     expect(outcome.row.family_id).toBe(r1.row.family_id);
 
-    // R1 is spent AND marked, so the console can tell an ordinary rotation
-    // from a logout from a theft signal.
     const spent = findRefreshToken(db, r1.row.token_hash);
     expect(spent?.used_at).not.toBeNull();
     expect(spent?.revoked_reason).toBe("rotated");
 
-    // Exactly one live token in the family: the new one.
     const live = listLiveTokensForSubject(db, subject);
     expect(live).toHaveLength(1);
     expect(live[0]?.token_hash).toBe(hashRefreshToken(outcome.refreshToken));
@@ -117,10 +96,6 @@ describe("rotateRefreshToken — the happy path", () => {
   });
 
   it("R2 inherits the family's absolute expiry rather than sliding 30 days out", () => {
-    // 30 days is a lifetime for the family, counted from the login that created
-    // it. A sliding expiry would make a family immortal for as long as anybody
-    // keeps rotating it, and the party most likely to rotate quietly forever is
-    // a thief. See the note in `completeRotation`.
     const r1 = issueRefreshToken(db, subject);
     const outcome = rotateRefreshToken(db, r1.token);
     if (outcome.status !== "rotated") return expect.unreachable();
@@ -129,8 +104,6 @@ describe("rotateRefreshToken — the happy path", () => {
   });
 
   it("writes no audit row for an ordinary rotation", () => {
-    // A refresh every 15 minutes for 30 days is ~2900 rotations per session.
-    // Auditing them would bury the one event an operator needs to see.
     const r1 = issueRefreshToken(db, subject);
     rotateRefreshToken(db, r1.token);
 
@@ -139,9 +112,6 @@ describe("rotateRefreshToken — the happy path", () => {
 });
 
 describe("rotateRefreshToken — reuse detection", () => {
-  /**
-   * The most important test in this file.
-   */
   it("refreshing twice with the same token revokes the whole family", () => {
     const r1 = issueRefreshToken(db, subject);
 
@@ -149,26 +119,18 @@ describe("rotateRefreshToken — reuse detection", () => {
     expect(first.status).toBe("rotated");
     if (first.status !== "rotated") return;
 
-    // The replay, from after the race window. Whoever sent it — the victim
-    // retrying a response lost minutes ago, or a thief with a copy — there is no
-    // information anywhere that tells them apart, so both lose the session.
     const replay = rotateRefreshToken(db, r1.token, afterGrace());
 
     expect(replay.status).toBe("reuse_detected");
     if (replay.status !== "reuse_detected") return;
     expect(replay.familyId).toBe(r1.row.family_id);
     expect(replay.subject).toBe(subject);
-    // R2 was the one live token, and it is gone.
     expect(replay.revoked).toBe(1);
 
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
 
-    // R2 specifically no longer works: the thief is not left holding a live
-    // token, which is the entire point of killing the family rather than the
-    // presented token.
     expect(rotateRefreshToken(db, first.refreshToken, afterGrace()).status).toBe("revoked");
 
-    // Every member of the family is dead.
     for (const member of listFamily(db, r1.row.family_id)) {
       expect(member.revoked_at).not.toBeNull();
     }
@@ -184,8 +146,6 @@ describe("rotateRefreshToken — reuse detection", () => {
 
     const row = rows[0]!;
     expect(row.actor_kind).toBe("system");
-    // `actor_subject` is null because the actor is Ward's own detection, and the
-    // schema's CHECK ties a non-null subject to `actor_kind = 'account'`.
     expect(row.actor_subject).toBeNull();
     expect(row.target_kind).toBe("session");
     expect(row.target_id).toBe(r1.row.family_id);
@@ -197,16 +157,8 @@ describe("rotateRefreshToken — reuse detection", () => {
     };
     expect(detail.subject).toBe(subject);
     expect(detail.tokensRevoked).toBe(1);
-    /**
-     * The presenter's address. The one row an operator is meant to act on used
-     * to carry subject, family and timestamps but **not** who presented the
-     * replayed token — while the far less interesting `session.login_failed`
-     * carried `detail.ip` all along. Without it the owner cannot tell a stranger
-     * abroad from their own laptop double-firing a refresh.
-     */
     expect(detail.ip).toBe("185.220.101.99");
 
-    // The one thing that must not be in a table designed to be read at leisure.
     expect(row.detail).not.toContain(r1.token);
     expect(row.detail).not.toContain(r1.row.token_hash);
   });
@@ -216,11 +168,10 @@ describe("rotateRefreshToken — reuse detection", () => {
     const first = rotateRefreshToken(db, r1.token);
     if (first.status !== "rotated") return expect.unreachable();
 
-    rotateRefreshToken(db, r1.token, afterGrace()); // burn it down
+    rotateRefreshToken(db, r1.token, afterGrace());
 
     const beforeCount = listFamily(db, r1.row.family_id).length;
 
-    // Every member, replayed again in every order, mints nothing.
     expect(rotateRefreshToken(db, first.refreshToken, afterGrace()).status).toBe("revoked");
     expect(rotateRefreshToken(db, r1.token, afterGrace()).status).toBe("reuse_detected");
 
@@ -233,8 +184,6 @@ describe("rotateRefreshToken — reuse detection", () => {
     rotateRefreshToken(db, r1.token);
     rotateRefreshToken(db, r1.token, afterGrace());
 
-    // R1 died as `rotated` before the sweep ran; the sweep must not relabel it,
-    // or the console loses the distinction between the two events.
     expect(findRefreshToken(db, r1.row.token_hash)?.revoked_reason).toBe("rotated");
   });
 
@@ -243,26 +192,13 @@ describe("rotateRefreshToken — reuse detection", () => {
     const phone = issueRefreshToken(db, subject);
 
     rotateRefreshToken(db, laptop.token);
-    rotateRefreshToken(db, laptop.token, afterGrace()); // reuse on the laptop family
+    rotateRefreshToken(db, laptop.token, afterGrace());
 
-    // The phone is a separate login and a separate family. Killing it too would
-    // make one lost response anywhere sign a person out everywhere.
     expect(rotateRefreshToken(db, phone.token).status).toBe("rotated");
   });
 });
 
 describe("rotateRefreshToken — the same-token race is not theft", () => {
-  /**
-   * The finding this whole carve-out exists for.
-   *
-   * Two tabs of one app fire `/refresh` in the same tick with the same `R1`.
-   * `claimRefreshToken` is atomic, so exactly one wins — that part was never
-   * broken. What was broken is the *response* to the loser: it burned the family
-   * down microseconds after the winner had written `R2` into the cookie jar the
-   * two tabs share, leaving the client holding a credential that was revoked on
-   * arrival and dead on its next use. Reproduced as `200` + `401` with zero live
-   * tokens left for the subject.
-   */
   it("leaves the family alive, with the winner's R2 still usable", () => {
     const r1 = issueRefreshToken(db, subject);
 
@@ -270,7 +206,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     expect(winner.status).toBe("rotated");
     if (winner.status !== "rotated") return;
 
-    // The losing tab, presenting the same R1 in the same instant.
     const loser = rotateRefreshToken(db, r1.token, new Date(), { presentedBy: "203.0.113.9" });
 
     expect(loser.status).toBe("refresh_raced");
@@ -278,13 +213,10 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     expect(loser.familyId).toBe(r1.row.family_id);
     expect(loser.subject).toBe(subject);
 
-    // Nothing was revoked: the session is intact and R2 is exactly as live as
-    // the winning tab was told it is.
     const live = listLiveTokensForSubject(db, subject);
     expect(live).toHaveLength(1);
     expect(live[0]?.token_hash).toBe(hashRefreshToken(winner.refreshToken));
 
-    // And it still rotates, which is the property the client is relying on.
     expect(rotateRefreshToken(db, winner.refreshToken).status).toBe("rotated");
   });
 
@@ -293,8 +225,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     rotateRefreshToken(db, r1.token);
     rotateRefreshToken(db, r1.token, new Date(), { presentedBy: "203.0.113.9" });
 
-    // No theft alarm at all: an operator paging on `session.reuse_detected`
-    // must not be woken by two tabs.
     expect(listAudit(db, { action: "session.reuse_detected" })).toHaveLength(0);
 
     const rows = listAudit(db, { action: "session.refresh_raced" });
@@ -305,7 +235,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     expect(detail.subject).toBe(subject);
     expect(detail.ip).toBe("203.0.113.9");
 
-    // Same discipline as every other row this module writes.
     expect(rows[0]!.detail).not.toContain(r1.token);
     expect(rows[0]!.detail).not.toContain(r1.row.token_hash);
   });
@@ -314,8 +243,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     const r1 = issueRefreshToken(db, subject);
     rotateRefreshToken(db, r1.token);
 
-    // Same shape as the race above, one second past the window. A thief does
-    // not present a stolen cookie in the same tick as its owner.
     const replay = rotateRefreshToken(db, r1.token, afterGrace());
 
     expect(replay.status).toBe("reuse_detected");
@@ -327,13 +254,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
   });
 
   it("still kills the family when the successor was already spent", () => {
-    /**
-     * The narrowness of the carve-out. `R1 → R2 → R3` and then a replay of `R1`:
-     * the family does have a live, fresh tip (`R3`), but it belongs to a *later*
-     * rotation — `R1` is not its parent. That is a token arriving two rotations
-     * late, which is theft, and it is caught inside the grace window with no
-     * clock trickery at all.
-     */
     const r1 = issueRefreshToken(db, subject);
     const second = rotateRefreshToken(db, r1.token);
     if (second.status !== "rotated") return expect.unreachable();
@@ -346,15 +266,12 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
     if (replay.status !== "reuse_detected") return;
     expect(replay.revoked).toBe(1);
 
-    // R3 — the tip the legitimate client was holding — is dead too.
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
     expect(rotateRefreshToken(db, third.refreshToken).status).toBe("revoked");
     expect(listAudit(db, { action: "session.refresh_raced" })).toHaveLength(0);
   });
 
   it("treats a replay in a family with no live tip as theft, not a race", () => {
-    // Logged out, so there is no session left to protect and nothing the grace
-    // window could be protecting.
     const r1 = issueRefreshToken(db, subject);
     rotateRefreshToken(db, r1.token);
     endSession(db, r1.token);
@@ -365,15 +282,6 @@ describe("rotateRefreshToken — the same-token race is not theft", () => {
 });
 
 describe("the reuse alarm is bounded", () => {
-  /**
-   * `/refresh` is deliberately exempt from the IP lockout, so an unguarded audit
-   * write on this path is an unauthenticated, unbounded growth of `audit_log`:
-   * 25 replays of one spent token measured 25 rows and 25 `warn` lines. Worse
-   * than the disk, it drowns the operator's only alert channel, so a genuine
-   * theft becomes indistinguishable from a flood. One row per family is the
-   * whole signal — the second replay of an already-dead family did nothing and
-   * is therefore not an event.
-   */
   it("writes one row per family however many times a spent token is replayed", () => {
     const r1 = issueRefreshToken(db, subject);
     rotateRefreshToken(db, r1.token);
@@ -396,18 +304,11 @@ describe("the reuse alarm is bounded", () => {
     if (first.status !== "reuse_detected") return expect.unreachable();
     if (second.status !== "reuse_detected") return expect.unreachable();
     expect(first.revoked).toBe(1);
-    // The handle the route uses to decide whether to log a `warn`.
     expect(second.revoked).toBe(0);
   });
 });
 
 describe("subjectForRefreshToken", () => {
-  /**
-   * Exists so the route can mint the access token before opening the rotation
-   * transaction. It is a lookup, **not** an authorisation check: it answers for
-   * a spent, revoked or expired row too, and only `rotateRefreshToken` decides
-   * whether a token may be used.
-   */
   it("names the subject for any row, and nothing for an unknown hash", () => {
     const issued = issueRefreshToken(db, subject);
     expect(subjectForRefreshToken(db, issued.token)).toBe(subject);
@@ -434,8 +335,6 @@ describe("rotateRefreshToken — the other refusals", () => {
     const outcome = rotateRefreshToken(db, expired.token);
 
     expect(outcome.status).toBe("expired");
-    // Not spent, so a later presentation is still reported as expired rather
-    // than being misread as a replay.
     expect(findRefreshToken(db, expired.row.token_hash)?.used_at).toBeNull();
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
   });
@@ -450,14 +349,12 @@ describe("rotateRefreshToken — the other refusals", () => {
     if (outcome.status !== "account_unusable") return;
     expect(outcome.subject).toBe(subject);
 
-    // A live family for an account that cannot sign in is a door left open.
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
 
     const rows = listAudit(db, { action: "session.refresh_denied" });
     expect(rows).toHaveLength(1);
     expect(JSON.parse(rows[0]!.detail!)).toMatchObject({ reason: "account_disabled" });
 
-    // And re-enabling does not resurrect it — the person logs in again.
     setDisabled(db, subject, false);
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
   });
@@ -502,7 +399,6 @@ describe("endSession", () => {
     const rotated = rotateRefreshToken(db, r1.token);
     if (rotated.status !== "rotated") return expect.unreachable();
 
-    // Logging out with R2 must not leave R1's family partly alive.
     endSession(db, rotated.refreshToken);
 
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
@@ -515,7 +411,6 @@ describe("endSession", () => {
 
     const issued = issueRefreshToken(db, subject);
     expect(endSession(db, issued.token).ended).toBe(true);
-    // A second logout writes no second audit row.
     expect(endSession(db, issued.token).ended).toBe(false);
     expect(listAudit(db, { action: "session.logout" })).toHaveLength(1);
   });
@@ -533,12 +428,6 @@ describe("refreshCookieMaxAge", () => {
   });
 
   it("floors at one rather than at zero, because Max-Age=0 DELETES the cookie", () => {
-    /**
-     * `Math.floor` on sub-second remaining life yields `0`, and `Max-Age=0` is
-     * the exact instruction used to delete a cookie rather than to let it lapse.
-     * `Math.max(1, …)`, matching what `checkLockout` already does to
-     * `Retry-After`.
-     */
     const nearlyOver = issueRefreshToken(db, subject, {
       expiresAt: new Date(Date.now() + 400).toISOString(),
     });

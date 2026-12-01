@@ -14,36 +14,7 @@ import { newFamilyId } from "../../db/refresh-tokens.js";
 import { freshDb } from "../../db/test-support.js";
 import { generateSigningKeyFile } from "../../tokens/keygen.js";
 
-/**
- * `POST /console/login`, `POST /console/logout`, `GET /console/session`.
- *
- * ## Why this whole file is gated on a file existing
- *
- * `features/console/routes.ts` imports `api/src/auth/lockout.ts` — the IP lockout,
- * which this endpoint must apply. The two were built in parallel, so the
- * lockout module was not on disk when this suite was written. The contract was
- * pinned up front and is written against exactly:
- *
- * ```ts
- * export interface LockoutDecision { allowed: boolean; retryAfterSeconds?: number }
- * export function checkLockout(key: string): LockoutDecision;
- * export function recordFailure(key: string): void;
- * export function clearFailures(key: string): void;
- * export function resetLockoutForTests(): void;
- * ```
- *
- * Rather than stub it — a stub would be worse than a skip, because it can
- * survive into the merged tree and quietly replace the real lockout — this suite
- * skips itself while the file is absent. It has been present since
- * 2026-09-04, so the suite always runs.
- *
- * The properties that do not depend on the lockout are asserted today, without a
- * gate, in `../auth/superuser.test.ts` and `../auth/console-guard.test.ts` —
- * including "no row in `users` or `grants` for the superuser", the audit shape,
- * and both rejection directions.
- */
-
-const HERE = dirname(fileURLToPath(import.meta.url)); // api/src/features/console
+const HERE = dirname(fileURLToPath(import.meta.url));
 const LOCKOUT_MODULE = resolve(HERE, "../../auth/lockout.ts");
 const HAVE_LOCKOUT = existsSync(LOCKOUT_MODULE);
 
@@ -68,8 +39,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
     process.env["WARD_ADMIN_PASSWORD"] = ADMIN_PASSWORD;
     process.env["WARD_SIGNING_KEY_PATH"] = join(dir, "signing-key.pem");
     process.env["WARD_PUBLIC_ORIGIN"] = ORIGIN;
-    // Mail is part of the required environment contract. `file`
-    // transport needs no SMTP credentials, which is the point of having a mode.
     process.env["WARD_MAIL_TRANSPORT"] = "file";
     process.env["WARD_MAIL_FILE_DIR"] = "api/mail-outbox";
     process.env["WARD_MAIL_FROM"] = "ward@gandolh.ro";
@@ -80,13 +49,10 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
     superuser = await import("../../auth/superuser.js");
     ({ resetLockoutForTests: resetLockout } = await import("../../auth/lockout.js"));
 
-    // A private, fully migrated in-memory database, handed to the plugin. Never
-    // `getDb()` — that resolves `WARD_DB_PATH` and opens the real file.
     db = freshDb();
 
     const { consoleRoutes } = await import("./routes.js");
     app = await testFastify({ logger: false });
-    // Registered the way the controller will register it, options aside.
     await app.register(consoleRoutes, { db });
     await app.ready();
   });
@@ -117,13 +83,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
   }
 
   it("registers with no options at all, the way app.ts will wire it", async () => {
-    /**
-     * The controller wires this in as `app.register(consoleRoutes)` — the
-     * `options.db` parameter exists only for the suites above. This asserts the
-     * pinned export shape still registers bare, and that registration itself
-     * opens no database (`getDb()` is reached lazily, per request, so a bare
-     * registration cannot touch `WARD_DB_PATH` at boot).
-     */
     const { consoleRoutes } = await import("./routes.js");
     const bare = await testFastify({ logger: false });
 
@@ -147,8 +106,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
       expect(cookie).toContain("Secure");
       expect(cookie).not.toContain("Max-Age");
 
-      // The token is in the cookie and nowhere else — a body copy would make
-      // HttpOnly decorative.
       expect(response.body).not.toContain("wcs_");
       const payload = response.json<{ session: { id: string; idleTimeoutSeconds: number } }>();
       expect(payload.session.id).toMatch(/^[0-9a-f]{32}$/);
@@ -188,7 +145,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
       const rows = listAudit(db);
       expect(rows).toHaveLength(1);
       expect(rows[0]!.action).toBe("console.login.failed");
-      // `system`, not `superuser`: nothing proved the superuser was involved.
       expect(rows[0]!.actor_kind).toBe("system");
       expect(rows[0]!.actor_subject).toBeNull();
       expect(JSON.parse(rows[0]!.detail!)).toEqual({ ip: "203.0.113.7", reason: "credentials" });
@@ -212,9 +168,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
       expect(listAudit(db)[0]!.action).toBe("console.login.failed");
       expect(JSON.parse(listAudit(db)[0]!.detail!)).toMatchObject({ reason: "malformed" });
 
-      // Twenty malformed submissions, then the real credential still works: a
-      // buggy console UI must not lock the operator out of the break-glass
-      // credential.
       for (let i = 0; i < 20; i += 1) await login({ nonsense: true });
       const good = await login({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD });
       expect(good.statusCode).toBe(200);
@@ -226,7 +179,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
         listAudit(db, { action: "console.login.failed", limit: 500 }).filter(
           (row) => JSON.parse(row.detail!).reason === reason,
         );
-      // Only the clock is faked: a faked timer queue stalls `inject`.
       const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
       const bodiless = () => app.inject({ method: "POST", url: "/console/login", remoteAddress: "203.0.113.7" });
 
@@ -240,12 +192,10 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
         expect(countAudit(db)).toBe(before + 1);
         expect(JSON.parse(rowsFor("malformed")[0]!.detail!)).toEqual({ ip: "203.0.113.7", reason: "malformed" });
 
-        // Still inside the window: counted, not written.
         later(REPEAT_WINDOW_SECONDS * 1000 - 1_000);
         expect((await login({})).statusCode).toBe(400);
         expect(countAudit(db)).toBe(before + 1);
 
-        // The window is over: the next one is written, with the fifty it stands for.
         later(2_000);
         expect((await login({}, "198.51.100.9")).statusCode).toBe(400);
         expect(countAudit(db)).toBe(before + 2);
@@ -271,13 +221,10 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
         expect(rowsFor("locked-out")).toHaveLength(1);
         expect(countAudit(db)).toBe(before + 6);
 
-        // The right credential from another address still opens the console.
         expect((await login({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD }, "198.51.100.9")).statusCode).toBe(
           200,
         );
 
-        // Past the window the lockout has cleared too; five more wrong guesses
-        // lock the address again, and the next refusal carries the count.
         later(REPEAT_WINDOW_SECONDS * 1000 + 1_000);
         for (let i = 0; i < 5; i += 1) {
           expect((await login({ username: ADMIN_USERNAME, password: "wrong" })).statusCode).toBe(401);
@@ -300,7 +247,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
       expect(statuses.filter((status) => status === 401)).toHaveLength(5);
       expect(statuses.filter((status) => status === 429)).toHaveLength(15);
 
-      // The right credential from that address waits out the window too.
       expect((await login({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD })).statusCode).toBe(429);
     });
 
@@ -320,27 +266,12 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
 
       expect(locked, "repeated failures from one address must earn a 429").toBeDefined();
       expect(locked!.headers["retry-after"]).toBeDefined();
-      // The lockout itself is audited, so the trail shows the refusal as well as
-      // the attempts that caused it.
       expect(listAudit(db).map((row) => JSON.parse(row.detail!).reason)).toContain("locked-out");
 
-      // A different address is unaffected — the key is the IP, and it is the
-      // whole reason the lockout is not keyed on the username.
       const elsewhere = await login({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD }, "198.51.100.9");
       expect(elsewhere.statusCode).toBe(200);
     });
 
-    /**
-     * The finding, at the HTTP level and in both directions.
-     *
-     * Five wrong `/login` attempts from an address made a **correct**
-     * `/console/login` from that address answer `429`, and vice versa. On a
-     * one-operator estate behind a home NAT that is the same address — so the
-     * break-glass credential shared its failure budget with the surface it
-     * exists to survive. `/login` and `/console/login` still agree on what an
-     * *address* is (`lockoutKeyFor`, deliberately shared); what they no longer
-     * share is the counter.
-     */
     describe("the two surfaces hold independent budgets", () => {
       const SHARED_IP = "198.51.100.77";
       const ACCOUNT_PASSWORD = "correct-horse-battery";
@@ -376,7 +307,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
             });
           }
 
-          // `/login` is spent from that address.
           const accountLogin = await both.inject({
             method: "POST",
             url: "/login",
@@ -385,8 +315,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
           });
           expect(accountLogin.statusCode).toBe(429);
 
-          // The console is not. This is the credential that exists for when
-          // `/login` is broken, including when it is under attack.
           const consoleLogin = await both.inject({
             method: "POST",
             url: "/console/login",
@@ -518,7 +446,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
         expect(response.json()).toEqual({ error: "unauthorized" });
       }
 
-      // Refused, not ended: the cookie alone still opens the console.
       const alone = await app.inject({ method: "GET", url: "/console/session", headers: { cookie: live } });
       expect(alone.statusCode).toBe(200);
     });
@@ -589,7 +516,6 @@ describe.skipIf(!HAVE_LOCKOUT)("the console session routes", () => {
         expect(response.json()).toEqual({ error: "cross_site" });
         expect(consoleCookie(response)).toBeUndefined();
       }
-      // A refused bodiless one too.
       const bodiless = await app.inject({ method: "POST", url: "/console/login", headers: FOREIGN });
       expect(bodiless.statusCode).toBe(403);
 

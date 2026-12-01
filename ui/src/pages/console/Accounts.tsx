@@ -1,20 +1,3 @@
-/**
- * The accounts list, and the form that creates one.
- *
- * **This screen is on the critical path of the estate's cutover.** The owner
- * account — the ordinary Ward account that actually runs the six apps, as
- * against the break-glass credential that reaches only this console — comes into
- * existence here and nowhere else. So the create form says what it does and
- * does not confer, and the list makes "holds no grants" a visible state rather
- * than a blank cell.
- *
- * There is no email field, deliberately. Username is the canonical identifier,
- * so an address identifies nobody; it is collected and verified on public
- * self-registration only, where the strangers are. The cost is real and is
- * stated on the form: an owner-issued account has no reset link, and a
- * forgotten password is fixed by the operator rotating it.
- */
-
 import * as Collapsible from "./ui/Collapsible.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -97,11 +80,6 @@ function AccountTable({
 }): React.JSX.Element {
   const count = `${plural(total, "account", "accounts")}${accounts.length < total ? `, showing the first ${String(accounts.length)}` : ""}.`;
 
-  /*
-   * One card, two drawings of the same rows: a real table from 1000 px, with its column headings, and below that a
-   * list of two-line rows that never scrolls sideways. The one not in use is `display: none`, so neither a screen
-   * reader nor the Tab key meets the rows twice. The subject is never truncated.
-   */
   return (
     <section className={look.listCard} aria-label="Accounts">
       <table className={look.accountTable}>
@@ -193,14 +171,6 @@ function AccountState({ account }: { account: AccountView }): React.JSX.Element 
   );
 }
 
-/**
- * Create an account: a username and a password, and nothing else.
- *
- * The password is held in local state for the length of the submit and cleared
- * on the way out. It is never put in a URL, never echoed by the API, and never
- * shown again — if it is lost before it reaches the person, the fix is to
- * rotate it on their account page, not to look it up.
- */
 function NewAccountForm({ onCreated }: { onCreated: () => void }): React.JSX.Element {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -212,9 +182,6 @@ function NewAccountForm({ onCreated }: { onCreated: () => void }): React.JSX.Ele
     event.preventDefault();
 
     if (password !== confirm) {
-      // Checked here rather than server-side because Ward is never sent the
-      // second copy: a typo in a password that will be read out over the phone
-      // is the failure this catches, and it is not Ward's business.
       setMismatch("The two passwords do not match.");
       return;
     }

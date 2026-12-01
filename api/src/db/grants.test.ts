@@ -54,10 +54,6 @@ describe("grants are a set of (subject, app, role)", () => {
     expect(hasGrant(db, alice.subject, "prm", "moderator")).toBe(true);
   });
 
-  // The acceptance criterion. The assertion is on the SQLite error, which is
-  // the proof that it is the PRIMARY KEY refusing and not a guard in the module
-  // above it — a guard could be forgotten by the next caller, or raced past
-  // between a SELECT and an INSERT.
   it("rejects a duplicate triple in the database, not in application code", () => {
     const alice = seedUser(db, "alice");
     grantRole(db, {
@@ -92,7 +88,6 @@ describe("grants are a set of (subject, app, role)", () => {
     const alice = seedUser(db, "alice");
     const bob = seedUser(db, "bob");
 
-    // Same subject + app, different role: allowed.
     grantRole(db, {
       subject: alice.subject,
       appSlug: "atrium",
@@ -105,7 +100,6 @@ describe("grants are a set of (subject, app, role)", () => {
       role: "admin",
       grantedBy: SUPERUSER_ACTOR,
     });
-    // Same app + role, different subject: allowed.
     grantRole(db, {
       subject: bob.subject,
       appSlug: "atrium",
@@ -176,12 +170,8 @@ describe("grants are the security boundary", () => {
       });
     }
 
-    // Counted from the seeded apps rather than hardcoded: the claim under test
-    // is "one row per app, no wildcard", and it must keep holding as the estate
-    // grows rather than turning into a chore every time an app is added.
     expect(listGrantsForSubject(db, owner.subject)).toHaveLength(seeded.length);
 
-    // A newly added app is reachable by nobody until someone says otherwise.
     createApp(db, { slug: "trips", name: "Trips" });
     expect(hasGrant(db, owner.subject, "trips", "admin")).toBe(false);
     expect(listGrantsForApp(db, "trips")).toEqual([]);
@@ -312,17 +302,11 @@ describe("foreign keys actually enforce", () => {
     });
 
     expect(grant.granted_by).toBe("superuser");
-    // And there is no users row for it, now or ever.
     expect(db.prepare<[], number>("SELECT count(*) FROM users WHERE username_folded = 'superuser'").pluck().get()).toBe(
       0,
     );
   });
 
-  // No foreign key does not mean no constraint. The column exists so that "who
-  // granted this and when" survives even a pruned audit log, and a NULL answers
-  // that question with nothing — so it is the *schema* that refuses, not
-  // `grants.ts`. `NewGrant.grantedBy` being required is the compile-time half
-  // of the same rule; this is the half a raw INSERT cannot get around.
   it("the schema itself refuses a NULL granted_by", () => {
     const alice = seedUser(db, "alice");
 
@@ -332,8 +316,6 @@ describe("foreign keys actually enforce", () => {
         .run(alice.subject, "atrium", "user", null),
     ).toThrowError(/NOT NULL constraint failed: grants\.granted_by/);
 
-    // And omitting the column entirely is the same refusal — there is no
-    // default to fall back to, deliberately.
     expect(() =>
       db.prepare("INSERT INTO grants (subject, app_slug, role) VALUES (?, ?, ?)").run(alice.subject, "atrium", "user"),
     ).toThrowError(/NOT NULL constraint failed: grants\.granted_by/);

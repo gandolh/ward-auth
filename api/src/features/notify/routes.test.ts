@@ -18,15 +18,6 @@ import { CLIENT_ASSERTION_TYPE } from "../../oidc/client-auth.js";
 import { generateClientKeyPair } from "../../oidc/client-keygen.js";
 import { createNotifyLimiter, NOTIFY_LIMIT, NOTIFY_WINDOW_MS, notifyRoutes, type NotifyLimiter } from "./routes.js";
 
-/**
- * `POST /notify` against a Fastify instance this file builds, an in-memory
- * database, and a `file` transport writing `.eml` files to a temp outbox.
- *
- * Nothing here imports `config.ts`: the route takes its database, transport
- * and limiter as options, so no environment is needed and the static imports
- * above are safe.
- */
-
 const FROM = "Ward <ward@gandolh.ro>";
 const ISSUER = "https://ward.test/ward-api/oidc";
 
@@ -34,16 +25,14 @@ let dir: string;
 let outbox: string;
 let db: Database.Database;
 let app: FastifyInstance;
-/** The apps' client keys: each signs its own assertions. */
 let prmClientKey: JWK;
 let atriumClientKey: JWK;
 
-/** The people this suite mails, or tries to. */
-let alice: UserRow; // verified, prm grant: the one who gets mail
-let bob: UserRow; // prm grant, address never verified
-let carol: UserRow; // verified, atrium grant only
-let dave: UserRow; // verified, prm grant, disabled
-let erin: UserRow; // prm grant, no address at all
+let alice: UserRow;
+let bob: UserRow;
+let carol: UserRow;
+let dave: UserRow;
+let erin: UserRow;
 
 function fileTransport(target: string): MailTransport {
   return { kind: "file", dir: target, from: FROM };
@@ -61,7 +50,6 @@ async function build(options: { transport?: MailTransport; limiter?: NotifyLimit
   return instance;
 }
 
-/** What an app's server signs: the assertion it also presents at the token endpoint. */
 async function assertion(
   key: JWK,
   claims: { iss?: string; aud?: string; jti?: string; exp?: string } = {},
@@ -78,7 +66,6 @@ async function assertion(
     .sign(await importJWK(key, "EdDSA"));
 }
 
-/** `POST /notify` authenticated by a client assertion in the body. */
 async function notifyAsClient(
   body: Record<string, unknown>,
   signed: Promise<string> = assertion(prmClientKey),
@@ -95,10 +82,6 @@ async function notifyAsClient(
   });
 }
 
-/**
- * `POST /notify` as one of the two apps, with a fresh assertion each call, or
- * with no credential at all (`null`).
- */
 async function notify(
   body: Record<string, unknown>,
   as: "prm" | "atrium" | null = "prm",
@@ -124,7 +107,6 @@ async function outboxFiles(): Promise<string[]> {
   }
 }
 
-/** Undo quoted-printable in a message body, then read the bytes as UTF-8. */
 function decodeQuotedPrintable(body: string): string {
   const latin = body
     .replace(/=\r?\n/g, "")
@@ -132,7 +114,6 @@ function decodeQuotedPrintable(body: string): string {
   return Buffer.from(latin, "latin1").toString("utf8");
 }
 
-/** Unfold the header block and decode RFC 2047 encoded words in it. */
 function decodeHeaders(block: string): string {
   return block
     .replace(/\r?\n[ \t]+/g, " ")
@@ -263,7 +244,6 @@ describe("client authentication", () => {
   });
 
   it("does not treat the credential fields as an unknown key of the message", async () => {
-    // The strict body would refuse them if they were not taken off first.
     const response = await notifyAsClient(message(alice.subject));
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ sent: true });
@@ -351,13 +331,11 @@ describe("who Ward will mail", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
 
     const { headers, body } = await onlyMessage();
-    // The From name is the app's; the address is Ward's own.
     expect(headers).toMatch(/^From: Public Resource Map via Ward <ward@gandolh\.ro>$/m);
     expect(headers).toMatch(/^To: alice@example\.com$/m);
     expect(headers).toMatch(/^Subject: \[Public Resource Map\] Two new events at Filarmonica$/m);
     expect(headers).not.toMatch(/^Reply-To:/im);
 
-    // The app's text, then the footer naming the app and saying why.
     expect(body).toContain("Concert on Friday.\nOpen the map: https://gandolh.ro/prm/places/42\n\n-- \n");
     expect(body).toContain("Public Resource Map sent you this message through Ward");
     expect(body).toContain("your account has access to Public Resource Map");
@@ -388,7 +366,6 @@ describe("who Ward will mail", () => {
   });
 
   it("lets an app mail its own users and nobody else's", async () => {
-    // alice holds a prm grant and no atrium grant: atrium's assertion cannot reach her.
     const response = await notify(message(alice.subject), "atrium");
 
     expect(response.json()).toEqual({ sent: false });
@@ -472,7 +449,6 @@ describe("the audit log", () => {
 
     expect(rows[0]).toMatchObject({ target_kind: "user", target_id: alice.subject });
     expect(rows[1]).toMatchObject({ target_kind: "user", target_id: carol.subject });
-    // A body with no subject has no target, but the call is still recorded.
     expect(rows[2]).toMatchObject({ target_kind: null, target_id: null });
   });
 });
@@ -485,7 +461,6 @@ describe("a transport failure", () => {
   });
 
   it("is a 503 the client can retry, audited as failed, not a refusal", async () => {
-    // A file where the outbox directory should be: mkdir fails.
     const blocker = join(dir, "not-a-directory");
     await writeFile(blocker, "");
     broken = await build({ transport: fileTransport(join(blocker, "outbox")) });
@@ -531,7 +506,6 @@ describe("the per-app rate limit", () => {
     expect((await notify(message(alice.subject), "prm", limited)).json()).toEqual({
       sent: false,
     });
-    // atrium's budget is untouched by prm's: carol holds an atrium grant.
     expect((await notify(message(carol.subject), "atrium", limited)).json()).toEqual({
       sent: true,
     });
@@ -550,7 +524,6 @@ describe("createNotifyLimiter with the production numbers", () => {
       expect(limiter.take("prm", start + i)).toBe(true);
     }
     expect(limiter.take("prm", start + NOTIFY_LIMIT)).toBe(false);
-    // Another app is not affected.
     expect(limiter.take("atrium", start + NOTIFY_LIMIT)).toBe(true);
   });
 
@@ -560,7 +533,6 @@ describe("createNotifyLimiter with the production numbers", () => {
     expect(limiter.take("prm", 0)).toBe(true);
     expect(limiter.take("prm", 500)).toBe(true);
     expect(limiter.take("prm", 999)).toBe(false);
-    // The call at 0 leaves the window at 1000; the one at 500 is still in it.
     expect(limiter.take("prm", 1_000)).toBe(true);
     expect(limiter.take("prm", 1_001)).toBe(false);
   });

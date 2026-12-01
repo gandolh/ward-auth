@@ -60,8 +60,6 @@ describe("audit_log answers 'who granted this and when'", () => {
       }).actor_subject,
     ).toBe(owner.subject);
 
-    // A superuser row claiming a subject would assert an account exists for an
-    // identity that deliberately has none. The schema refuses it.
     expect(() =>
       recordAudit(db, {
         actorKind: "superuser",
@@ -71,7 +69,6 @@ describe("audit_log answers 'who granted this and when'", () => {
       }),
     ).toThrowError(/CHECK constraint failed/);
 
-    // And an account actor with no subject is equally refused.
     expect(() => recordAudit(db, { actorKind: "account", actorLabel: "cristian", action: "user.create" })).toThrowError(
       /CHECK constraint failed/,
     );
@@ -100,14 +97,12 @@ describe("audit_log answers 'who granted this and when'", () => {
 
     db.prepare("DELETE FROM users WHERE subject = ?").run(alice.subject);
 
-    // Grants cascaded away; the record of the deletion did not.
     const surviving = listAudit(db, { targetKind: "user", targetId: alice.subject });
     expect(surviving).toHaveLength(1);
     expect(surviving[0]!.action).toBe("user.delete");
   });
 
   it("records an actor that has no users row at all", () => {
-    // The superuser is the obvious case; a `system` actor is the other.
     expect(() =>
       recordAudit(db, {
         actorKind: "system",
@@ -131,17 +126,6 @@ describe("audit_log answers 'who granted this and when'", () => {
 });
 
 describe("grantTargetId identifies exactly one triple", () => {
-  /**
-   * The collision this encoding exists to prevent.
-   *
-   * Role strings are opaque and unrestricted — `grants.test.ts` deliberately
-   * grants one containing `:`, and `apps.slug` has no CHECK forbidding one
-   * either — so joining the triple on a bare `:` made
-   * `(s, "atrium", "a:b")` and `(s, "atrium:a", "b")` the same string.
-   * `AuditQuery.targetId` is an equality filter and it is how the console
-   * answers "everything that happened to this grant", so that collision broke
-   * the one job `audit_log` exists to do.
-   */
   it("does not collide when a component contains the delimiter", () => {
     const subject = "e5b0c44298fc1c149afbf4c8996fb924";
 
@@ -172,7 +156,6 @@ describe("grantTargetId identifies exactly one triple", () => {
         for (const role of nasty) {
           const id = grantTargetId(subject, appSlug, role);
           expect(parseGrantTargetId(id)).toEqual({ subject, appSlug, role });
-          // Distinct triples, distinct ids — the property that failed before.
           expect(seen.has(id)).toBe(false);
           seen.add(id);
         }
@@ -193,7 +176,6 @@ describe("grantTargetId identifies exactly one triple", () => {
       targetKind: "grant",
       targetId,
     });
-    // The triple that used to encode identically, recorded as a separate event.
     recordAudit(db, {
       actorKind: "superuser",
       actorLabel: SUPERUSER_LABEL,
@@ -210,8 +192,6 @@ describe("grantTargetId identifies exactly one triple", () => {
   it("declines to decode something that is not a grant target id", () => {
     expect(parseGrantTargetId("just-a-subject")).toBeUndefined();
     expect(parseGrantTargetId("a:b:c:d")).toBeUndefined();
-    // A malformed percent escape: URIError, surfaced as `undefined` rather than
-    // thrown, because the console must render an unknown row without dying.
     expect(parseGrantTargetId("a:%zz:c")).toBeUndefined();
   });
 });
@@ -260,20 +240,10 @@ describe("reading the log", () => {
     expect(listAudit(db, { action: "grant.create" })).toHaveLength(5);
     expect(listAudit(db, { targetKind: "grant", targetId: "s:atrium:role-3" })).toHaveLength(1);
 
-    // A value that would be a SQL injection if it were interpolated.
     expect(listAudit(db, { action: "'; DROP TABLE audit_log; --" })).toEqual([]);
     expect(countAudit(db)).toBe(6);
   });
 
-  /**
-   * **`actorSubject` alone cannot express "what did the console do".**
-   *
-   * A CHECK ties `actor_subject IS NOT NULL` to `actor_kind = 'account'`, so
-   * every row the console writes has a null subject — and the console is the
-   * only surface where authority changes, which is the one thing this table
-   * exists to record. `actorKind` and `actorLabel` are what make that trail
-   * findable; `GET /console/audit` is built on them.
-   */
   describe("filtering by actor kind and label", () => {
     beforeEach(() => {
       recordAudit(db, {
@@ -300,8 +270,6 @@ describe("reading the log", () => {
       ]);
       expect(superuserRows.every((row) => row.actor_subject === null)).toBe(true);
 
-      // The filter that existed before, against the column that is null for
-      // exactly these rows.
       expect(listAudit(db, { actorSubject: SUPERUSER_LABEL })).toEqual([]);
     });
 
@@ -316,7 +284,6 @@ describe("reading the log", () => {
 
     it("binds both new values rather than interpolating them", () => {
       expect(listAudit(db, { actorLabel: "'; DROP TABLE audit_log; --" })).toEqual([]);
-      // The table is still there.
       expect(countAudit(db)).toBe(7);
     });
 

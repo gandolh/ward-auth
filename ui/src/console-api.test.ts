@@ -1,21 +1,3 @@
-/**
- * Tests for the console's HTTP client.
- *
- * There is **no DOM environment configured** for Vitest in this repo, on
- * purpose (see `vitest.config.ts`), so nothing here renders a component. What
- * is tested is what can go wrong without one, and the list is not short: the
- * base path, the method, where the body goes, how an error becomes a sentence,
- * and the two behaviours the API deliberately does not express in its status
- * code.
- *
- * The first of those is the one worth the file existing. **Every console call
- * must be built against `/ward-api/console`**, because the `ward_console`
- * cookie is scoped to exactly that path — get it wrong and the cookie is never
- * sent, which looks like a passing test suite and a console that returns `401`
- * forever in a browser. A stubbed `fetch` cannot notice that on its own, so the
- * prefix is asserted for every method by name.
- */
-
 import { describe, expect, it } from "vitest";
 
 import {
@@ -27,7 +9,6 @@ import {
   type FetchLike,
 } from "./console-api.js";
 
-/** One recorded request. */
 interface Call {
   url: string;
   method: string;
@@ -37,7 +18,6 @@ interface Call {
   cache: string | undefined;
 }
 
-/** A `fetch` that records what it was asked and answers what it was told to. */
 function recorder(reply: { status?: number; body?: unknown; headers?: Record<string, string> } = {}): {
   api: ConsoleApi;
   calls: Call[];
@@ -64,7 +44,6 @@ function recorder(reply: { status?: number; body?: unknown; headers?: Record<str
   return { api: createConsoleApi(fetchImpl), calls };
 }
 
-/** The single call a `recorder` made. Fails loudly rather than returning undefined. */
 function only(calls: Call[]): Call {
   expect(calls).toHaveLength(1);
   const call = calls[0];
@@ -74,17 +53,9 @@ function only(calls: Call[]): Call {
 
 describe("the base path", () => {
   it("is the browser-side prefix the console cookie is scoped to", () => {
-    // Not `/console` and not `/ward-api`. Caddy's `handle_path` strips
-    // `/ward-api`, which is why the Fastify routes read `/console/...`; the
-    // browser only sends `ward_console` to URLs under the full prefix.
     expect(CONSOLE_API_BASE).toBe("/ward-api/console");
   });
 
-  /**
-   * Every method, by name, because a new one added later that forgets the
-   * prefix is exactly the bug this file exists to catch — and it would pass
-   * every other test in the suite.
-   */
   const methods: { name: string; run: (api: ConsoleApi) => Promise<unknown>; body?: unknown }[] = [
     {
       name: "login",
@@ -182,7 +153,6 @@ describe("the base path", () => {
       await method.run(api);
       const call = only(calls);
       expect(call.url.startsWith("/ward-api/console/")).toBe(true);
-      // Sends the cookie, and never caches an answer about who can reach what.
       expect(call.credentials).toBe("same-origin");
       expect(call.cache).toBe("no-store");
     });
@@ -222,8 +192,6 @@ describe("passwords never appear in a URL", () => {
 
 describe("request building", () => {
   it("puts a JSON body on DELETE /grants, because a role cannot be a path segment", async () => {
-    // A role is opaque and may contain `/`, `%` or `:`. This is the shape the
-    // API chose for exactly that reason.
     const { api, calls } = recorder({ body: { removed: 1, roles: ["a/b:c"] } });
     await api.revokeGrant({ subject: "u_1", appSlug: "prm", role: "a/b:c" });
     const call = only(calls);
@@ -288,8 +256,6 @@ describe("request building", () => {
 
 describe("the behaviours the status code deliberately does not carry", () => {
   it("reads `created` from a 200 on POST /grants rather than expecting a 201", async () => {
-    // The API is always 200 here: a status that changed on a repeat would make
-    // an idempotent retry look like a different outcome.
     const { api } = recorder({
       status: 200,
       body: { grant: { subject: "u_1", appSlug: "prm", role: "admin" }, created: false },
@@ -330,8 +296,6 @@ describe("error mapping", () => {
   });
 
   it("reads Retry-After off a 429, since the login body carries no seconds", async () => {
-    // `/console/login` answers `{"error":"too many attempts"}` and puts the
-    // number in the header. Anything that reads it from the body gets nothing.
     const { api } = recorder({
       status: 429,
       body: { error: "too many attempts" },
@@ -356,7 +320,6 @@ describe("error mapping", () => {
   it("maps /console/login's prose bodies by status instead of echoing them", async () => {
     const { api } = recorder({ status: 401, body: { error: "invalid credentials" } });
     const error = (await api.login({ username: "u", password: "p" }).catch((e: unknown) => e)) as ConsoleApiError;
-    // The prose is not treated as a code, and not shown raw.
     expect(error.code).toBe("http_401");
     expect(error.message).toBe("Those credentials were refused.");
   });
@@ -394,8 +357,6 @@ describe("describeConsoleError", () => {
   });
 
   it("never echoes a value the caller sent", () => {
-    // A password can be the thing that was too short, so the message must not
-    // quote whatever was submitted.
     expect(describeConsoleError(400, "password_too_short")).toBe(
       "The password is shorter than Ward's minimum of 8 characters.",
     );

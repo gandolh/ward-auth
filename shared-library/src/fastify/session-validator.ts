@@ -2,9 +2,6 @@ import type { FastifyRequest } from "fastify";
 
 import type { ResolvedSession } from "../core/accounts.js";
 
-// Its own module so the Fastify plugin and the Ward routes both take the type from here, rather than
-// the Ward routes from the plugin that imports them.
-
 /** A session check's answer. */
 export type SessionVerdict =
   | { ok: true }

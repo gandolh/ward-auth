@@ -12,14 +12,6 @@ import { createHash, randomBytes } from "node:crypto";
  */
 export const MAX_USERNAME_LENGTH = 256;
 
-/**
- * Ward's username rule, unchanged: runs of visible characters joined by single
- * spaces. `foldUsername` collapses case and Unicode *form*, so `Alice` and
- * `ａlice` cannot become two accounts; what it does not collapse is whitespace
- * and invisible characters, and two accounts that render identically in a
- * user list are a way to grant the wrong person access by clicking the wrong
- * row. So control characters and unusual space-likes are refused outright.
- */
 const USERNAME_PATTERN = /^[^\p{C}\p{Zs}]+(?: [^\p{C}\p{Zs}]+)*$/u;
 
 /** Thrown for a username that must never reach the database. */

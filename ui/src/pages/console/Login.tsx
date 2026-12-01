@@ -1,32 +1,3 @@
-/**
- * The console's own sign-in screen.
- *
- * ## It is deliberately not the ordinary login page
- *
- * The console's spec asks for this and calls it a safety property rather than a
- * preference, and the reasoning is worth keeping next to the code: there is
- * exactly one console credential, it lives in Ward's environment, it cannot be
- * revoked or rotated without a redeploy, and every route behind this form
- * changes who can reach what. Someone reaching for break-glass should be able
- * to see that they have before they type.
- *
- * So this screen shares no shape with `pages/Login.tsx`: a dark surface from
- * the console tokens, a hazard band, a two-column layout instead of a narrow
- * centred card, and the standing terms of the credential written out beside the
- * form rather than hidden in a footer. The words are the design here — they are
- * the only place an operator learns that using this thing leaves a permanent
- * trace and that rotating it is a deploy.
- *
- * ## What it does not do
- *
- * It does not offer a password reset, because there is no path to one: rotating
- * `WARD_ADMIN_PASSWORD` is an `.env` edit and a restart, by decision. It offers
- * no "remember me": the server's sliding idle window is the only deadline and a
- * second clock in the browser would drift from it. And it never renders a
- * password back — the field is cleared the moment the request is sent, so a
- * failed attempt does not leave a credential sitting in the DOM.
- */
-
 import { useRef, useState } from "react";
 
 import { consoleApi, ConsoleApiError, type ConsoleSessionView } from "../../console-api.js";
@@ -39,7 +10,6 @@ export function ConsoleLogin({
   notice,
 }: {
   onSignedIn: (session: ConsoleSessionView) => void;
-  /** Why the operator is looking at this screen, when they were just inside. */
   notice?: string;
 }): React.JSX.Element {
   const [username, setUsername] = useState("");
@@ -56,16 +26,9 @@ export function ConsoleLogin({
     setFailure(undefined);
     try {
       const session = await consoleApi.login({ username, password });
-      // Cleared on the way out, whatever happens next.
       setPassword("");
       onSignedIn(session);
     } catch (error) {
-      /**
-       * The password goes first, before anything is rendered. A refused attempt
-       * is very often a mistyped password, and leaving it in the field means
-       * leaving a near-miss of the estate's break-glass credential in the DOM
-       * for however long the operator stares at the error.
-       */
       setPassword("");
       if (error instanceof ConsoleApiError) {
         setFailure(
@@ -83,9 +46,6 @@ export function ConsoleLogin({
   }
 
   return (
-    // The attribute is set here as well as on `app.tsx`'s wrapper. It is what
-    // re-points the token palette, and this screen must be unmistakable even if
-    // it is ever rendered outside that wrapper.
     <div className={look.frame} data-ward-surface="console">
       <div className={look.hazard} />
       <div className={look.gateInner}>

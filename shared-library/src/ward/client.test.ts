@@ -8,16 +8,9 @@ import { createWardClient, signInErrorFor, wardClientOptionsFromEnv } from "./cl
 import { WardConfigurationError, WardSignInError, WardUnavailableError } from "./errors.js";
 import { InvalidClientKeyError, importClientKey, signClientAssertion } from "./key.js";
 
-/**
- * The Ward client without a Ward: configuration checks, the key, and the
- * session check's contract with a fake `fetch`. The flow against a real Ward
- * is `fastify/ward.test.ts`.
- */
-
 function clientKeyPair(): { envValue: string; publicKey: ReturnType<typeof createPublicKey> } {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const jwk = privateKey.export({ format: "jwk" }) as Record<string, string>;
-  // Exactly the shape Ward's key script and the local seed write.
   const envValue = Buffer.from(
     JSON.stringify({ kty: "OKP", crv: "Ed25519", x: jwk["x"], d: jwk["d"], kid: "k1", use: "sig" }),
   ).toString("base64url");
@@ -94,7 +87,6 @@ describe("configuration", () => {
       /end in \/oidc/,
     );
     await expect(createWardClient({ ...base, issuer: "http://example.com/ward-api/oidc" })).rejects.toThrow(/https/);
-    // A name that only starts like a loopback address is a public host.
     for (const host of ["127.evil.com", "127.0.0.1.nip.io", "localhost.evil.com"]) {
       await expect(createWardClient({ ...base, issuer: `http://${host}/ward-api/oidc` }), host).rejects.toThrow(
         /https/,
@@ -139,7 +131,6 @@ describe("configuration", () => {
       nonce: flow.nonce,
       redirect_uri: "http://localhost:5173/myapp-api/auth/ward/callback",
     });
-    // Discovered once, and kept.
     await ward.startAuthorization();
     expect(fetch).toHaveBeenCalledTimes(1);
   });

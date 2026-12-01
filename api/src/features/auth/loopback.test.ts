@@ -5,25 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * The `Secure` exception, asserted against real response headers.
- *
- * `WARD_PUBLIC_ORIGIN` here is `http://127.0.0.1:8792`, and this is a **separate
- * test file on purpose**: `config.ts` resolves its constants once per module
- * registry, and vitest gives each test file its own — so this is the only way
- * to exercise a second origin without reaching into config's internals.
- * `auth.test.ts` covers the ordinary `https` case, where both cookies carry
- * `Secure`.
- *
- * Why the exception exists at all: a browser does not store a `Secure` cookie
- * over `http://127.0.0.1`, so without it nobody could run the login flow
- * locally without terminating TLS first — and the workaround people reach for
- * instead is dropping `Secure` everywhere. The condition is `http:` **and**
- * loopback, so plain HTTP on a real hostname — the genuinely dangerous case —
- * still gets `Secure` and simply does not work, which is the correct direction
- * to fail in. `auth/cookie.test.ts` asserts that boundary directly.
- */
-
 const PASSWORD = "correct-horse-battery";
 
 let dir: string;
@@ -50,8 +31,6 @@ beforeAll(async () => {
   process.env["WARD_ADMIN_PASSWORD"] = "test-superuser-password";
   process.env["WARD_SIGNING_KEY_PATH"] = join(dir, "signing-key.pem");
   process.env["WARD_PUBLIC_ORIGIN"] = "http://127.0.0.1:8792";
-  // Mail is part of the required environment contract. `file`
-  // transport needs no SMTP credentials, which is the point of having a mode.
   process.env["WARD_MAIL_TRANSPORT"] = "file";
   process.env["WARD_MAIL_FILE_DIR"] = "api/mail-outbox";
   process.env["WARD_MAIL_FROM"] = "ward@gandolh.ro";
@@ -93,11 +72,9 @@ describe("plain HTTP on loopback", () => {
 
     const raw = response.headers["set-cookie"];
     const headers = Array.isArray(raw) ? raw : [String(raw)];
-    // Three: the two cookies, and the expiry of the legacy Path=/ access cookie.
     expect(headers).toHaveLength(3);
 
     const byName = new Map(
-      // The live cookies only; the legacy expiry is checked below.
       headers
         .filter((header) => !header.startsWith("ward_session=;"))
         .map((header) => {
@@ -109,8 +86,6 @@ describe("plain HTTP on loopback", () => {
     for (const name of ["ward_session", "ward_refresh"]) {
       const attributes = byName.get(name)!;
       expect(attributes.has("secure")).toBe(false);
-      // Everything else is unconditional — `Secure` is the only attribute the
-      // origin decides.
       expect(attributes.has("httponly")).toBe(true);
       expect(attributes.has("samesite")).toBe(true);
       expect(attributes.has("path")).toBe(true);
@@ -119,9 +94,6 @@ describe("plain HTTP on loopback", () => {
   });
 
   it("clears cookies without Secure too, so the browser replaces rather than shadows", async () => {
-    // A token has to be PRESENTED: `/logout` no longer emits cookie
-    // instructions for a request that carried no credential, because doing so
-    // let a cross-site POST sign the victim out of the whole estate.
     const loggedIn = await app.inject({
       method: "POST",
       url: "/login",
@@ -140,28 +112,12 @@ describe("plain HTTP on loopback", () => {
     expect(headers).toHaveLength(3);
 
     for (const header of headers) {
-      // A cleared cookie whose `Secure` differs from the original's is a
-      // DIFFERENT cookie to the browser, and the original survives.
       expect(setCookieAttributes(header).attributes.has("secure")).toBe(false);
     }
   });
 });
 
 describe("a loopback caller with no X-Forwarded-For", () => {
-  /**
-   * The finding: `lockoutKeyFor("127.0.0.1", undefined)` returns `"127.0.0.1"`
-   * and every caller lands in that one bucket, so three wrong logins for one
-   * user plus three for another earned the sixth request a `429` — and so did a
-   * correct login from an innocent third party. That is the estate-wide outage
-   * the recorded decision claims to avoid, and it happened with no log line,
-   * metric or assertion to explain it. It still fails closed into a shared
-   * bucket, which is the right direction; what it must not do is fail closed
-   * *quietly*.
-   *
-   * `app.inject` defaults its peer to `127.0.0.1`, so a request with no
-   * forwarding header here is exactly the shape a server-side caller on the
-   * same host would produce.
-   */
   it("says so in the log, once", async () => {
     const lines: string[] = [];
     const stream = {
@@ -189,8 +145,6 @@ describe("a loopback caller with no X-Forwarded-For", () => {
       }
 
       const warnings = lines.filter((line) => line.includes("no client address available"));
-      // Once, not once per request: the warning must not become the flood it is
-      // warning about.
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain("X-Forwarded-For");
       expect(warnings[0]).toContain("429");

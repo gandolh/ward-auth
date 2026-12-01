@@ -1,44 +1,3 @@
-/**
- * One account: what it can reach, what sessions it holds, and its state.
- *
- * This is the screen the console exists for. Six concerns, one panel each, and
- * each panel says what its buttons will actually do:
- *
- *  - **Access.** Grants grouped by app, roles as a set. Adding a role and
- *    removing one are a single click each, which the console's spec asks for by name.
- *  - **Sessions.** One row per live device, each with its own revoke, plus a
- *    single call that ends every one of them at once. Ward still records no
- *    device name and no address for a family — see the panel's own note.
- *  - **Username.** What the person types at Ward's login. The subject, the
- *    grants and the sessions stay through a rename.
- *  - **Password.** The only recovery channel an owner-issued account has.
- *  - **State.** Disable and re-enable, with what each one does and does not
- *    bring back written next to the button.
- *  - **Delete.** The one action here nothing undoes: the account, its grants
- *    and its sessions go, and the subject is retired.
- *
- * ## Where a confirmation is required and where it is in the way
- *
- * Removing one role is one click with no dialog. It is the spec's explicit
- * requirement, it is reversible by the click next to it, and the outcome line
- * names the role that went so it can be put back verbatim. Everything wider
- * than that — revoking an app entirely, ending sessions, renaming, rotating a
- * password, disabling an account — is behind a confirmation that names the
- * consequence, because none of those are undone by clicking again. (A rename
- * can be renamed back, but the person can't sign in under the old name
- * meanwhile, and only the operator can tell them.)
- *
- * ## Focus after a write
- *
- * The reload after a write remounts the whole body, so the screen asks for
- * focus by a `data-wc-focus` key before it reloads and settles it once the
- * account is back (`focus-after-write.ts`). After a confirmed write that is the
- * opener: Disable and Re-enable share a key; everything else lands on the
- * heading, because its button is gone or disabled after the reload. Adding or
- * removing a role has no confirmation and lands on the Access panel's heading:
- * the `×` is gone, and the add form comes back empty with its button disabled.
- */
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -97,10 +56,6 @@ type Pending =
   | { kind: "rotate" }
   | { kind: "revokeApp"; appSlug: string; roles: string[] };
 
-/**
- * The `data-wc-focus` keys on this screen: the buttons that open a `Confirm`,
- * and the Access panel's heading, where adding or removing a role lands.
- */
 const FOCUS = {
   access: "access",
   state: "account-state",
@@ -120,7 +75,6 @@ function AccountBody({
   detail: AccountDetailResult;
   apps: AppView[];
   reload: () => void;
-  /** Where focus goes once the reload after a write is on screen. */
   requestFocus: (key: string) => void;
 }): React.JSX.Element {
   const { account, grants, liveSessions } = detail;
@@ -460,8 +414,6 @@ function AccountBody({
                     : `${plural(result.sessionsRevoked, "session", "sessions")} ended with it.`
                 }`,
             );
-            // Out of state either way: a password must not sit in the form
-            // after the request that carried it.
             setNewPassword("");
             return ok;
           }, FOCUS.rotate);
@@ -511,21 +463,6 @@ function AccountBody({
   );
 }
 
-/**
- * The account's live sessions — one row per device, not a count.
- *
- * `GET /console/accounts/:subject/sessions` lists the newest live refresh row
- * per family. `issuedAt` is that row's own issuance — the **last refresh**,
- * not the original sign-in — because the family's first row is deliberately
- * not fetched: it would be one extra query per device to report a timestamp
- * nobody can act on, where a refresh four minutes ago is the fact that says
- * whether a device is in use.
- *
- * Ward records no device name and no address for a family: `refresh_tokens`
- * has no such column. A family id is the only handle a session has here, and
- * this panel says so rather than letting a list of rows imply an operator can
- * tell which device is which.
- */
 function SessionsPanel({
   subject,
   onChanged,
@@ -696,23 +633,10 @@ function SessionsPanel({
   );
 }
 
-/** The oldest grant in a set — who opened this app to this account, and when. */
 function earliest(grants: GrantView[]): GrantView {
   return grants.reduce((oldest, grant) => (grant.grantedAt < oldest.grantedAt ? grant : oldest));
 }
 
-/**
- * Grants, grouped by app, roles as a set.
- *
- * ## No dropdown of known roles, ever
- *
- * Ward stores a role string opaquely and never interprets it, and a picker
- * listing "the roles" would quietly become the schema Ward deliberately does
- * not have — an app growing a capability would then need this console
- * redeployed. So the role field is free text, and the roles already in use in
- * the selected app are offered as `<datalist>` suggestions: helpful, and not a
- * constraint.
- */
 function AccessPanel({
   subject,
   grants,
@@ -733,9 +657,6 @@ function AccessPanel({
   const [appSlug, setAppSlug] = useState("");
   const [role, setRole] = useState("");
 
-  // Roles already in use in the selected app, for the suggestion list. Loaded
-  // per app rather than estate-wide because there is no endpoint that lists
-  // every grant — deliberately, since that is not a question anyone asks.
   const suggestions = useConsoleLoad(`app-grants:${appSlug}`, () =>
     appSlug === "" ? Promise.resolve([]) : consoleApi.grantsForApp(appSlug),
   );
@@ -796,9 +717,6 @@ function AccessPanel({
               <p className={look.appGrantMeta}>
                 {plural(entry.roles.length, "role", "roles")}, first granted{" "}
                 {formatWhen(earliest(entry.grants).grantedAt)} by{" "}
-                {/* `grantedBy` is a subject, or the literal `superuser` /
-                    `self-registration`. It is not a foreign key and must never
-                    be rendered as a link to an account. */}
                 <span className={look.id}>{earliest(entry.grants).grantedBy}</span>
               </p>
               <ul className={look.roles}>

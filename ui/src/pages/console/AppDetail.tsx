@@ -1,38 +1,3 @@
-/**
- * One app: its name, its registration flag, who can reach it, and removing it.
- *
- * ## The registration flag is the only anonymous write surface in Ward
- *
- * Everything else on this console needs an invitation somewhere in its history.
- * Turning this flag on means a stranger on the public internet can create an
- * account and be granted a role by doing so, which is why it is behind a
- * confirmation that names the app and the role rather than a switch that
- * toggles under the cursor.
- *
- * Opening also requires naming the baseline role in the same request, and
- * closing clears it, so a later reopen cannot silently inherit an answer nobody
- * re-checked. The form here mirrors that: one control, one confirmation, one
- * `PATCH`.
- *
- * ## Renaming and opening are different questions
- *
- * A rename writes `app.update`; a change to the flag writes `app.registration`.
- * The audit log asks "who renamed this" and "who opened this to the public"
- * separately, so they are separate forms here — submitting one never quietly
- * carries the other.
- *
- * ## Focus after a write
- *
- * As on the account page (`focus-after-write.ts`): Open and Close registration
- * share a key, so opening lands on Close. Closing lands on the heading, since
- * the reopen button stays disabled until a baseline role is typed. A removed app
- * becomes its outcome alert, which takes focus itself.
- *
- * The two saves have no confirmation and ask for their own button. Save client
- * settings is back after the reload. Save the name is disabled once the name
- * matches, so that save lands on the heading, which shows the new name.
- */
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -89,10 +54,8 @@ export function AppDetailScreen({ slug }: { slug: string }): React.JSX.Element {
 
 type Pending = { kind: "none" } | { kind: "open" } | { kind: "close" } | { kind: "delete" };
 
-/** The `data-wc-focus` key of the registration slot's button, open or closed. */
 const REGISTRATION_FOCUS = "registration";
 
-/** The `data-wc-focus` key of the display name's save button. */
 const NAME_FOCUS = "app-name";
 
 function AppBody({
@@ -108,7 +71,6 @@ function AppBody({
   grants: GrantView[];
   basePath: string;
   reload: () => void;
-  /** Where focus goes once the reload after a write is on screen. */
   requestFocus: (key: string) => void;
 }): React.JSX.Element {
   const writer = useWriter();
@@ -313,9 +275,6 @@ function AppBody({
                         {formatWhen(grant.grantedAt)}
                       </time>
                     </td>
-                    {/* Not a link. `grantedBy` is a subject or the literal
-                        `superuser` / `self-registration`; it is not a foreign
-                        key and there may be no account behind it at all. */}
                     <td>
                       <span className={look.id}>{grant.grantedBy}</span>
                     </td>
@@ -327,11 +286,6 @@ function AppBody({
         )}
       </Panel>
 
-      {/*
-        The app as an OpenID Connect client. Keyed on `updatedAt` so
-        a save that Ward normalised (a key given its alg, duplicates dropped)
-        re-renders from what was stored rather than from what was typed.
-      */}
       <OidcClientPanel key={app.updatedAt} app={app} reload={reload} requestFocus={requestFocus} />
 
       <Panel

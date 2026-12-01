@@ -2,14 +2,11 @@ import type { Page } from "@playwright/test";
 
 import { ALEX, type Stub } from "./fixtures";
 
-/** One screen of the UI: where it is, the stub it needs, and what to do to reach a state after it loads. */
 export interface Screen {
   name: string;
   path: string;
   stub: Stub;
-  /** The console is its own dark surface whatever the theme, so it is checked in one theme only. */
   console?: boolean;
-  /** A dialog is fixed to the window, so its shot is the window, not the whole page. */
   windowShot?: boolean;
   act?: (page: Page) => Promise<void>;
 }
@@ -51,5 +48,4 @@ export const SCREENS: Screen[] = [
   { name: "console-audit", path: "/console/audit", stub: { console: true }, console: true },
 ];
 
-/** The board's three drawn screens. */
 export const DRAWN = ["signin", "account", "console-accounts"];

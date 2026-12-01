@@ -1,35 +1,3 @@
-/**
- * Where in the console we are, derived from the URL rather than from a nested
- * `<Routes>` block.
- *
- * ## Why this exists at all
- *
- * The contract between the console and the rest of the UI is that the console
- * exports one `<ConsoleRoutes />` element and Ward's router mounts it under
- * `/console`.
- * A descendant `<Routes>` with relative paths only matches deeper URLs when the
- * parent route was declared with a splat (`path="/console/*"`), and the
- * contract does not say that it was. Guessing wrong yields a console that
- * renders blank for every URL except its index — a failure that appears only
- * once the two halves are integrated.
- *
- * Reading the pathname ourselves removes the guess. It works under
- * `path="/console/*"`, under `path="/console"` for the index, inside a layout
- * route, and even if the router renders the element without a `Route` at all. The
- * only thing it needs from the router is `useLocation`.
- *
- * ## The base
- *
- * Since 2026-10-22 Vite builds with `base: "/"` and the SPA is at the root of
- * Ward's own host, so the browser's path is `/console/accounts`. Until then it
- * was `/ward/console/accounts`. Whether `useLocation().pathname` carries a
- * prefix depends on the router's `basename`, which is `app.tsx`'s to set. So
- * the split is on the **first `console` segment** and the prefix before it is
- * kept and reused for every link — the console never assumes where it is
- * mounted.
- */
-
-/** Which console screen a URL names. */
 export type ConsoleView =
   | { kind: "accounts" }
   | { kind: "account"; subject: string }
@@ -38,29 +6,15 @@ export type ConsoleView =
   | { kind: "audit" }
   | { kind: "unknown"; rest: string[] };
 
-/** A pathname split into the prefix the console is mounted at and the view. */
 export interface ConsoleLocation {
-  /**
-   * Everything up to and including the `console` segment, with no trailing
-   * slash — `/console`, or `/x/console` under a prefix. Prefix every link with it.
-   */
   basePath: string;
   view: ConsoleView;
 }
 
-/** Drop empty segments so `//console//apps/` parses the same as `/console/apps`. */
 function segments(pathname: string): string[] {
   return pathname.split("/").filter((segment) => segment !== "");
 }
 
-/**
- * Parse a pathname into a mount prefix and a view.
- *
- * A path with no `console` segment is treated as the console index, because the
- * only way to render this component at all is for the parent router to have
- * decided the URL belongs to the console. Refusing to render in that case would
- * turn a mounting choice we do not control into a blank page.
- */
 export function parseConsoleLocation(pathname: string): ConsoleLocation {
   const parts = segments(pathname);
   const at = parts.indexOf("console");
@@ -91,7 +45,6 @@ function viewFor(rest: string[]): ConsoleView {
   return { kind: "unknown", rest };
 }
 
-/** The href for a view, under a given mount prefix. The only link builder. */
 export function consoleHref(basePath: string, view: ConsoleView): string {
   switch (view.kind) {
     case "accounts":
@@ -109,7 +62,6 @@ export function consoleHref(basePath: string, view: ConsoleView): string {
   }
 }
 
-/** Which rail entry is current. `account` sits under `accounts`, and so on. */
 export function railSectionFor(view: ConsoleView): "accounts" | "apps" | "audit" | null {
   switch (view.kind) {
     case "accounts":

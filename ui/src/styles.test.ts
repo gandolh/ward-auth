@@ -1,12 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/*
- * jsdom does not run the cascade, so the two-surface mechanism is checked on the source: the console block must
- * come after the public dark block and redeclare every colour the dark block does. A variable the console left out
- * would inherit the public theme's value from <html data-theme>, and the console would stop being its own dark
- * surface.
- */
 const css = readFileSync(new URL("./styles/index.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 function block(selector: string): { start: number; names: string[] } {

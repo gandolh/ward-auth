@@ -13,18 +13,6 @@ import {
   type SessionRecord,
 } from "./types.js";
 
-/**
- * The built-in store, run once per driver. Every app hands over one of these
- * two handles, and the store is written to their intersection — so each case
- * below runs on both, and a driver difference shows up as a failure in one
- * column only.
- */
-
-/**
- * Compile-time check that both real handle types satisfy `SqliteHandle` with
- * no cast. If a driver's typings drift away from the interface, `npm run
- * typecheck` fails here rather than in an app.
- */
 const _typesFit: [SqliteHandle, SqliteHandle] = [new Database(":memory:"), new DatabaseSync(":memory:")];
 void _typesFit;
 
@@ -59,7 +47,6 @@ function session(overrides: Partial<SessionRecord> = {}): SessionRecord {
   };
 }
 
-/** The version an appended migration takes. */
 const NEXT = SQLITE_MIGRATIONS.length + 1;
 
 describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
@@ -106,7 +93,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
       `INSERT INTO auth_users (id, username, username_folded, password_hash, role, created_at, updated_at)
        VALUES (?, ?, ?, 'salt:hash', 'member', ?, ?)`,
     );
-    // Three names that read as alice, under three folded names, and one unrelated name.
     insert.run("u-1", "alice", "alice", 1, 1);
     insert.run("u-2", "\u0430lice", "\u0430lice", 2, 2);
     insert.run("u-3", "AIice", "aiice", 3, 3);
@@ -126,10 +112,8 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0]?.[0]).toMatch(/3 users have usernames that read the same \(ids u-1, u-2, u-3\)/);
 
-      // All three stay, and the group takes no new member.
       expect(store.findUsersByUsernameSkeleton("alice").map((found) => found.id)).toEqual(["u-1", "u-2", "u-3"]);
       expect(() => store.createUser(user({ id: "u-5", username: "alice\u034f" }))).toThrow(UsernameTakenError);
-      // Its members share the key, so a rename that keeps it is taken, a new case of one's own name included.
       expect(() => store.setUsername("u-1", "Alice", "alice", usernameSkeleton("Alice"), 5)).toThrow(
         UsernameTakenError,
       );
@@ -137,7 +121,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
       store.setUsername("u-1", "alicia", "alicia", usernameSkeleton("alicia"), 5);
       expect(store.findUsersByUsernameSkeleton("alice").map((found) => found.id)).toEqual(["u-2", "u-3"]);
 
-      // The migration ran once: a second boot fills and warns nothing.
       createSqliteStore(db);
       expect(warn).toHaveBeenCalledTimes(1);
     } finally {
@@ -247,7 +230,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
       { version: NEXT, name: "broken", sql: "CREATE TABLE auth_half (id TEXT); NOT SQL AT ALL" },
     ];
     expect(() => migrateSqlite(db, broken)).toThrow();
-    // The shipped migrations committed; the broken one left no table and no record.
     expect(db.prepare("SELECT MAX(version) AS v FROM auth_migrations").get()).toMatchObject({
       v: NEXT - 1,
     });
@@ -299,7 +281,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
     expect(() => store.createUser(user({ id: "u-2" }))).toThrow(UsernameTakenError);
     db.exec("ROLLBACK");
 
-    // The app's rollback wins: the savepoint nested under it.
     expect(store.findUserById("u-alice")).toBeUndefined();
   });
 
@@ -374,7 +355,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
     store.createUser(user({ id: "u-alice", username: "alice" }));
     store.createUser(user({ id: "u-bob", username: "bob" }));
 
-    // A Cyrillic а: another folded name, the same key.
     expect(() => store.createUser(user({ id: "u-other", username: "\u0430lice" }))).toThrow(UsernameTakenError);
     expect(store.findUserById("u-other")).toBeUndefined();
     expect(() => store.createUserWithWardLink(user({ id: "u-other", username: "AIice" }), "s-other")).toThrow(
@@ -418,7 +398,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
     store.createSession(session({ idHash: "w1", origin: "ward", wardSid: "family-1" }));
     expect(store.findSession("w1")).toMatchObject({ origin: "ward", wardSid: "family-1" });
 
-    // The CHECK ties the two columns together, so no row can be half of each.
     expect(() => store.createSession(session({ idHash: "w2", origin: "ward", wardSid: null }))).toThrow();
     expect(() => store.createSession(session({ idHash: "w3", wardSid: "family-1" }))).toThrow();
   });
@@ -480,7 +459,6 @@ describe.each(drivers)("createSqliteStore on %s", (_name, open) => {
     store.createUser(user({ id: "u-bob", username: "Bob" }));
     store.createWardLink({ subject: "taken", userId: "u-bob", linkedAt: 1 });
 
-    // The subject as the local id: the migration path for rows keyed by it.
     const created = store.createUserWithWardLink(user({ id: "s-carol", username: "Carol" }), "s-carol");
     expect(created.id).toBe("s-carol");
     expect(store.findWardLinkBySubject("s-carol")?.userId).toBe("s-carol");

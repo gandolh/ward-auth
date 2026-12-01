@@ -1,14 +1,3 @@
-/**
- * The console's pure logic: path parsing, the audit classification, the grant
- * set, and formatting.
- *
- * No DOM is configured for Vitest in this repo, so the components themselves
- * are not rendered here. Everything a component could get *wrong* has been
- * pushed out into these four modules for that reason — most of all the
- * benign-versus-alarm distinction on refresh tokens, which is the single
- * judgement the audit screen exists to make.
- */
-
 import { describe, expect, it } from "vitest";
 
 import { AUDIT_ACTION_GROUPS, parseGrantTarget, presentAuditAction } from "./audit-actions.js";
@@ -22,10 +11,6 @@ import {
 } from "./grant-set.js";
 import { formatDetail, formatRemaining, formatWhen, plural, sessionRemaining } from "./format.js";
 import type { GrantView } from "../../console-api.js";
-
-/* ==========================================================================
- * The distinction the audit screen exists for
- * ======================================================================= */
 
 describe("a raced refresh is not a stolen cookie", () => {
   it("marks session.reuse_detected as the alarm and nothing else", () => {
@@ -46,7 +31,6 @@ describe("a raced refresh is not a stolen cookie", () => {
     const presented = presentAuditAction("session.refresh_raced");
     expect(presented.severity).toBe("benign");
     expect(presented.isAlarm).toBe(false);
-    // An operator who reads this row should stop looking.
     expect(presented.explanation).toContain("not a theft signal");
   });
 
@@ -76,15 +60,12 @@ describe("the audit vocabulary", () => {
   });
 
   it("treats a refused self-service password change as a notice, not an alarm", () => {
-    // One wrong guess against a live session is not the stolen-cookie signal;
-    // `session.reuse_detected` stays the only alarm.
     const presented = presentAuditAction("user.password_change_failed");
     expect(presented.severity).toBe("notice");
     expect(presented.isAlarm).toBe(false);
   });
 
   it("keeps an unrecognised action visible rather than hiding or throwing", () => {
-    // The log is append-only and outlives the vocabulary that wrote it.
     const presented = presentAuditAction("something.invented.in.2028");
     expect(presented.label).toBe("something.invented.in.2028");
     expect(presented.severity).toBe("benign");
@@ -93,8 +74,6 @@ describe("the audit vocabulary", () => {
   it("classifies every action it offers as a filter", () => {
     for (const group of AUDIT_ACTION_GROUPS) {
       for (const action of group.actions) {
-        // A filter option whose label is the raw action means the vocabulary
-        // and the picker have drifted apart.
         expect(presentAuditAction(action).label).not.toBe(action);
       }
     }
@@ -118,10 +97,6 @@ describe("a grant target id is percent-encoded, not colon-split", () => {
     expect(parseGrantTarget("a:b:%zz")).toBeUndefined();
   });
 });
-
-/* ==========================================================================
- * Where in the console we are
- * ======================================================================= */
 
 describe("parseConsoleLocation", () => {
   it("finds the mount prefix whether or not the /ward base is in the path", () => {
@@ -160,8 +135,6 @@ describe("parseConsoleLocation", () => {
   });
 
   it("still renders the index if the parent mounted it somewhere unexpected", () => {
-    // The parent router decided this URL belongs to the console; refusing to
-    // render would turn a mounting choice we do not control into a blank page.
     expect(parseConsoleLocation("/").view).toEqual({ kind: "accounts" });
   });
 
@@ -187,10 +160,6 @@ describe("parseConsoleLocation", () => {
   });
 });
 
-/* ==========================================================================
- * Grants as a set
- * ======================================================================= */
-
 function grant(appSlug: string, role: string, at = "2026-09-04T10:00:00.000Z"): GrantView {
   return { subject: "u_1", appSlug, role, grantedAt: at, grantedBy: "superuser" };
 }
@@ -203,15 +172,11 @@ describe("groupGrantsByApp", () => {
   });
 
   it("returns an empty list for an account with no grants, not a placeholder row", () => {
-    // The console renders this as a designed empty state; a fake row would be
-    // indistinguishable from real access.
     expect(groupGrantsByApp([])).toEqual([]);
   });
 
   it("orders opaque identifiers without a collator", () => {
     const grouped = groupGrantsByApp([grant("b", "x"), grant("A", "y")]);
-    // Byte order: an uppercase slug sorts before a lowercase one. Deliberate —
-    // these are identifiers, not words in a language.
     expect(grouped.map((entry) => entry.appSlug)).toEqual(["A", "b"]);
   });
 });
@@ -240,7 +205,6 @@ describe("a no-op is reported as a no-op", () => {
   it("does not dress a duplicate grant as a success", () => {
     const message = describeGrantWrite("admin", "prm", false);
     expect(message).toContain("already held");
-    // The API writes no audit row for a no-op; the UI must not imply one.
     expect(message).toContain("no audit row");
   });
 
@@ -260,10 +224,6 @@ describe("a no-op is reported as a no-op", () => {
     expect(describeGrantRevoke("prm", 2, ["admin", "reader"])).toContain("admin, reader");
   });
 });
-
-/* ==========================================================================
- * Formatting
- * ======================================================================= */
 
 describe("formatting never throws and never over-promises", () => {
   it("returns the raw value for an unparseable timestamp", () => {
@@ -285,7 +245,6 @@ describe("formatting never throws and never over-promises", () => {
 
   it("reports the nearer of the two session deadlines", () => {
     const now = Date.parse("2026-09-04T10:00:00.000Z");
-    // Idle window has 15 minutes left, but the absolute ceiling is 2 away.
     const remaining = sessionRemaining(
       {
         idleExpiresAt: "2026-09-04T10:15:00.000Z",

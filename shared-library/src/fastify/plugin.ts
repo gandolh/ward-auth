@@ -203,7 +203,6 @@ export interface WardAuthOptions {
   now?: () => number;
 }
 
-/** The result of looking at a request's cookie. */
 type Authentication = { kind: "none" } | { kind: "rejected"; reason?: string } | { kind: "ok"; context: AuthContext };
 
 const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options) => {
@@ -229,8 +228,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
   const secure = secureCookiesFor(publicOrigin);
   const { cookieName, cookiePath } = options;
 
-  // The Ward half, when configured. Its session check runs first, before the
-  // app's own: it is the one that decides whether the session is live at all.
   let identities: WardIdentities | undefined;
   if (options.ward !== undefined) {
     validateWardOptions(options.ward, cookiePath, routePrefix);
@@ -286,15 +283,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
     });
   }
 
-  /**
-   * Resolve the request's cookie to a live session, run the session checks,
-   * and re-send the cookie when the sliding expiry moved. Clears a cookie that
-   * names nothing, so a browser stops presenting a dead token.
-   *
-   * A request carrying the cookie more than once is signed out, whichever
-   * value would resolve, and nothing is cleared (`readCookie`,
-   * `core/cookie.ts`).
-   */
   async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<Authentication> {
     const token = readCookie(request.headers.cookie, cookieName);
     if (token === undefined) return { kind: "none" };
@@ -328,7 +316,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
     return { kind: "ok", context: { user: resolved.user, session: resolved.session } };
   }
 
-  /** The body every route that reports a session answers with. */
   async function sessionBody(
     user: AuthUser | null,
     session: SessionRecord | null,
@@ -366,39 +353,25 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
       routes.post("/login", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
 
-        // Takes one of the address's five slots until this attempt ends, so
-        // requests sent together cannot all reach the hash before the first
-        // failure is recorded (`Lockout.reserveAttempt`).
         const address = lockoutKey(request);
         const gate = lockout.reserveAttempt({ surface: "login", address });
         if (!gate.allowed) return tooManyAttempts(reply, gate.retryAfterSeconds);
         const { attempt } = gate;
 
-        // Every way out below ends the attempt; this frees the slot of the ones
-        // that end without a verdict (a malformed body, a thrown error).
         try {
           const body = credentialsBody(request.body);
           if (body === undefined) {
-            // Not a lockout failure: a malformed body is a client bug, not a
-            // guess. And terse: echoing the fields back would echo the password.
             return reply.code(400).send({ error: "invalid_request" });
           }
 
-          // Folded from the *submitted* name, so a guess at an account that
-          // does not exist still gets its own bucket, which a success as some
-          // other account must not forgive.
           const account = foldUsername(body.username);
           const user = await accounts.verifyCredentials(body.username, body.password);
           if (user === undefined) {
             attempt.fail(account);
-            // One answer for "no such user" and "wrong password".
             return reply.code(401).send({ error: "invalid_credentials" });
           }
           attempt.succeed(account);
 
-          // Signing in on top of an old session replaces it rather than leaving
-          // a second live row behind. A request carrying the cookie more than
-          // once has no earlier session to replace (`core/cookie.ts`).
           const previous = readCookie(request.headers.cookie, cookieName);
           if (previous !== undefined) await accounts.endSession(previous);
           await accounts.deleteExpiredSessions();
@@ -411,17 +384,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         }
       });
 
-      /**
-       * Answers `204` whatever was presented. The cookie is cleared **only when
-       * one was presented**: a cross-site page that could make the browser
-       * clear it would sign the person out in a loop (Ward's finding), and the
-       * same-origin check closes the rest.
-       *
-       * Ends the session of **every** value the request carries. With more than
-       * one, the browser's order cannot say which is the library's
-       * (`core/cookie.ts`), and signing out has to end the person's own session
-       * whichever it is.
-       */
       routes.post("/logout", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
 
@@ -433,11 +395,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         return reply.code(204).send();
       });
 
-      /**
-       * "Who am I". Public, so a signed-out browser gets `200 { user: null }`
-       * rather than an error to handle — the React hooks rely on that. `reason`
-       * is present when a cookie named a session that a check rejected.
-       */
       routes.get("/session", async (request, reply) => {
         const result = await authenticate(request, reply);
         if (result.kind === "ok") {
@@ -446,10 +403,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         return sessionBody(null, null, result.kind === "rejected" ? result.reason : undefined);
       });
 
-      /**
-       * Change one's own password. Guarded, so `request.auth` is set. Ends every
-       * other session the user holds; the one making the change stays.
-       */
       routes.post("/password", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
         const auth = request.auth;
@@ -460,8 +413,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         if (!gate.allowed) return tooManyAttempts(reply, gate.retryAfterSeconds);
         const { attempt } = gate;
 
-        // A malformed body, a policy refusal (checked before the current
-        // password is) and a thrown error end here without a verdict.
         try {
           const body = passwordChangeBody(request.body);
           if (body === undefined) return reply.code(400).send({ error: "invalid_request" });
@@ -492,20 +443,11 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
       });
 
       if (options.allowRename !== false) {
-        /**
-         * Rename oneself. Guarded, so `request.auth` is set. The id and every
-         * session stay. A taken name is the one answer that says something
-         * about other accounts, so each `409` counts against the address's
-         * rename budget; a policy failure or a success does not.
-         */
         routes.post("/username", async (request, reply) => {
           if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
           const auth = request.auth;
           if (auth === null) return reply.code(401).send({ error: "unauthorized" });
 
-          // The rename waits on the store, so the gate holds a slot until it
-          // ends. Only a taken name fails it; a success forgives nothing, so
-          // it ends through `release` alone, never `succeed`.
           const address = lockoutKey(request);
           const gate = lockout.reserveAttempt({ surface: "rename", address });
           if (!gate.allowed) return tooManyAttempts(reply, gate.retryAfterSeconds);
@@ -528,7 +470,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
               }
               throw error;
             }
-            // The guard found the user a moment ago; gone now means signed out.
             if (user === undefined) return reply.code(401).send({ error: "unauthorized" });
             return reply.code(200).send(await sessionBody(user, auth.session));
           } finally {
@@ -540,20 +481,10 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
       if (options.registration !== undefined) {
         const { role } = options.registration;
 
-        /**
-         * Create a local account and sign it in. **Every** attempt that parses
-         * counts against the address's register budget, successes included: it
-         * is the app's only anonymous write, so five accounts per address per
-         * window is the ceiling, and a taken-name probe costs the same hash as a
-         * real registration (the password is hashed before the uniqueness
-         * check) so it is no cheaper an oracle.
-         */
         routes.post("/register", async (request, reply) => {
           if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
 
           const address = lockoutKey(request);
-          // `check`, not `reserveAttempt`: the attempt is recorded below
-          // before the first `await`, so no other request runs in between.
           const gate = lockout.check({ surface: "register", address });
           if (!gate.allowed) return tooManyAttempts(reply, gate.retryAfterSeconds ?? 1);
 
@@ -605,10 +536,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
   );
 };
 
-/**
- * Escape encapsulation, exactly as `fastify-plugin` does, so the guard lands on
- * the instance the app registered this on.
- */
 Object.assign(wardAuthPlugin, {
   [Symbol.for("skip-override")]: true,
   [Symbol.for("fastify.display-name")]: "ward-auth",
@@ -647,11 +574,6 @@ function parseOrigin(value: string): string {
   return url.origin;
 }
 
-/**
- * The option if it was given, else `AUTH_TRUSTED_PROXIES`, parsed once. A bad
- * entry throws here, at registration, naming where it came from — so a typo
- * stops the boot instead of quietly trusting the wrong peers.
- */
 function resolveTrustedProxies(option: readonly string[] | undefined): TrustedProxies {
   const [entries, source] =
     option === undefined
@@ -672,7 +594,6 @@ function normaliseRoutePrefix(prefix: string): string {
   return trimmed;
 }
 
-/** `"GET /health"` stays as it is; `"/health"` becomes `"* /health"` (any method). */
 function normalisePublicRoute(entry: string): string {
   const match = /^(?:([A-Z]+)\s+)?(\/\S*)$/.exec(entry.trim());
   if (match === null) {

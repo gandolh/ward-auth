@@ -6,18 +6,6 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * `npm run vendor` end to end: build, copy into a scratch directory, and then
- * use the copy the way an app would — a plain `.mjs` Fastify server on
- * `node:sqlite` importing `./ward-auth.js` by relative path, and a TypeScript
- * consumer type-checking against the two `.d.ts` files.
- *
- * The scratch directory sits under `shared-library/.scratch/` (gitignored)
- * rather than the OS temp directory, so the smoke server resolves `fastify`
- * the way an app does: from a `node_modules` above it. The copy itself brings
- * nothing to install.
- */
-
 const run = promisify(execFile);
 const LIBRARY_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TSC = join(dirname(createRequire(import.meta.url).resolve("typescript/package.json")), "bin", "tsc");
@@ -57,21 +45,6 @@ describe("the vendored copy", () => {
     expect(readme).toContain("`shared-library/CHANGELOG.md` in the same repository");
   });
 
-  /**
-   * No local path and no domain. The production domain is not written here
-   * either; instead every URL must be on an allowed host. The README names the
-   * source repository without a URL, so it allows none. The bundles name the
-   * source repository on GitHub in their banner, and their doc comments may
-   * also use the reserved `example.com` and `localhost` in examples, and
-   * nothing else.
-   *
-   * Two exceptions, both third-party, in the server bundle. `openid-client`
-   * compares an issuer against Microsoft's login host to switch on its Entra
-   * ID quirks: the library's code, not configuration. And the confusables
-   * table the username key maps through names its source at Unicode, under
-   * the licence notice that travels with the data. Neither names anything of
-   * the estate's.
-   */
   it("names no local path and no domain other than the source repository's", async () => {
     const examples = ["github.com", "example.com", "localhost"];
     const allowed: Record<string, string[]> = {
@@ -103,7 +76,6 @@ describe("the vendored copy", () => {
 
     expect(specifiers(server).every((s) => s!.startsWith("node:"))).toBe(true);
     expect(specifiers(hooks)).toEqual(["react"]);
-    // Readable on purpose: not minified, comments kept.
     expect(server).toContain("spendDummyHash");
     expect(server).toMatch(/\/\*\*\n \* /);
   });

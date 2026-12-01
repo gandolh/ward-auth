@@ -6,27 +6,6 @@ import type { FastifyInstance } from "fastify";
 import { testFastify } from "../../testing/fastify.js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-/**
- * What happens when the mail cannot be sent.
- *
- * Its own file because `config.ts` validates and freezes `MAIL` at first
- * import, so a suite cannot hold two transports at once — the same reason
- * `auth-loopback.test.ts` stands apart from `auth.test.ts`.
- *
- * The failure is arranged honestly rather than mocked: `WARD_MAIL_FILE_DIR`
- * points at a path **underneath a regular file**, so `mkdir` cannot create it
- * and the write fails with `ENOTDIR` for reasons the code under test knows
- * nothing about. No permission games, so this behaves the same run as root.
- *
- * ## The decision being asserted
- *
- * Registration **succeeds**. The alternative — answer `500` when the mail
- * fails — is the worst outcome available: the account exists and the username
- * is taken, so the person retries, is told the name is unavailable, and
- * concludes somebody beat them to it. What went wrong is reported in a field
- * instead, and audited so it is still discoverable after the log rotates.
- */
-
 const PASSWORD = "a-long-enough-password";
 
 let dir: string;
@@ -43,7 +22,6 @@ let mod: {
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "ward-register-mailfail-"));
 
-  // A regular file where the outbox's parent directory would have to be.
   const blocker = join(dir, "not-a-directory");
   await writeFile(blocker, "");
 
@@ -69,8 +47,6 @@ beforeAll(async () => {
   db = mod.testSupport.freshDb();
   mod.testSupport.seedApps(db);
 
-  // `logger: false`, so the `error` line this path writes is a no-op here. It
-  // is asserted where it matters — the audit row below outlives any log.
   app = await testFastify({ logger: false });
   await app.register(mod.register.registerRoutes, { db });
   await app.ready();
@@ -101,12 +77,9 @@ it("still registers the account, reports that the mail did not go, and audits it
     emailVerified: false,
     app: "prm",
     role: "user",
-    // The one field that differs from a healthy registration.
     verificationSent: false,
   });
 
-  // The account and its single grant are real: the person can sign in, they
-  // simply have an unconfirmed address — which blocks nothing in Ward.
   const user = mod.users.findUserByUsername(db, "alice")!;
   expect(user.email_verified).toBe(0);
   expect(mod.grants.grantsBySlug(db, user.subject)).toEqual({ prm: ["user"] });
@@ -119,7 +92,5 @@ it("still registers the account, reports that the mail did not go, and audits it
     target_kind: "user",
     target_id: user.subject,
   });
-  // Names the transport and nothing else: `audit_log` is append-only and never
-  // pruned, and an SMTP failure message arrives with a hostname in it.
   expect(JSON.parse(failure.detail!)).toEqual({ transport: "file" });
 });

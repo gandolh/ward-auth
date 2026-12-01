@@ -17,7 +17,6 @@ import {
 } from "./cookie.js";
 import { ACCESS_TOKEN_TTL_SECONDS } from "../tokens/claims.js";
 
-/** Parse a `Set-Cookie` value into a name, a value and its attributes. */
 function parseSetCookie(header: string): {
   name: string;
   value: string;
@@ -39,15 +38,10 @@ function parseSetCookie(header: string): {
 
 describe("the two cookie scopes", () => {
   it("names and paths are the ones the decisions record", () => {
-    // `ward_session`, scoped to Ward's API since the shared-cookie contract
-    // was retired. Its old `Path=/` is only ever written to expire.
     expect(ACCESS_COOKIE_NAME).toBe("ward_session");
     expect(ACCESS_COOKIE_PATH).toBe("/ward-api");
     expect(LEGACY_ACCESS_COOKIE_PATH).toBe("/");
 
-    // The refresh cookie's path is the BROWSER-side path, prefix included:
-    // Caddy's `handle_path` strips `/ward-api` before Fastify sees the request,
-    // so a cookie scoped to `/refresh` would never be sent.
     expect(REFRESH_COOKIE_NAME).toBe("ward_refresh");
     expect(REFRESH_COOKIE_PATH).toBe("/ward-api/refresh");
   });
@@ -90,9 +84,6 @@ describe("sessionCookies", () => {
   });
 
   it("expires the legacy Path=/ access cookie in the same response", () => {
-    // A browser that signed in before 2026-10-13 holds a ward_session at
-    // Path=/. Setting the new one does not replace it (different path, so a
-    // different cookie); this third header does.
     const parsed = parseSetCookie(legacy);
 
     expect(parsed.name).toBe("ward_session");
@@ -123,7 +114,6 @@ describe("sessionCookies", () => {
 
     expect(parseSetCookie(plainAccess).attributes.has("secure")).toBe(false);
     expect(parseSetCookie(plainRefresh).attributes.has("secure")).toBe(false);
-    // Everything else is unconditional.
     expect(parseSetCookie(plainAccess).attributes.has("httponly")).toBe(true);
     expect(parseSetCookie(plainRefresh).attributes.get("samesite")).toBe("Lax");
   });
@@ -137,8 +127,6 @@ describe("clearedSessionCookies", () => {
     const cleared = parseSetCookie(access);
     const original = parseSetCookie(live);
 
-    // A cleared cookie whose Path or Secure differs is a DIFFERENT cookie to
-    // the browser, and the original survives — "logout doesn't log out".
     expect(cleared.name).toBe(original.name);
     expect(cleared.attributes.get("path")).toBe(original.attributes.get("path"));
     expect(cleared.attributes.has("secure")).toBe(original.attributes.has("secure"));
@@ -150,7 +138,6 @@ describe("clearedSessionCookies", () => {
     expect(parseSetCookie(refresh).attributes.get("path")).toBe("/ward-api/refresh");
     expect(parseSetCookie(refresh).attributes.get("max-age")).toBe("0");
 
-    // And the legacy Path=/ access cookie, so sign-out leaves no copy behind.
     expect(parseSetCookie(legacy)).toMatchObject({ name: "ward_session", value: "" });
     expect(parseSetCookie(legacy).attributes.get("path")).toBe("/");
     expect(parseSetCookie(legacy).attributes.get("max-age")).toBe("0");
@@ -165,7 +152,6 @@ describe("serializeCookie", () => {
   });
 
   it("does not put the value in the error message", () => {
-    // The value is always a token, and the message ends up in a log.
     try {
       serializeCookie({ name: "ward_session", value: "secret token", path: "/", secure: true });
       expect.unreachable();
@@ -176,7 +162,6 @@ describe("serializeCookie", () => {
   });
 
   it("accepts the shapes Ward actually emits", () => {
-    // A compact JWS (base64url plus dots) and a hex refresh token.
     expect(() =>
       serializeCookie({ name: "ward_session", value: "eyJ.eyJ.a-b_c", path: "/", secure: true }),
     ).not.toThrow();
@@ -196,7 +181,6 @@ describe("readCookie", () => {
   });
 
   it("treats a cleared cookie as absent", () => {
-    // A client that ignored the expiry still sends `ward_refresh=`.
     expect(readCookie("ward_refresh=", "ward_refresh")).toBeUndefined();
     expect(readCookie("ward_refresh=  ", "ward_refresh")).toBeUndefined();
   });
@@ -207,7 +191,6 @@ describe("readCookie", () => {
   });
 
   it("takes no value when the header carries the name more than once, in either order", () => {
-    // Ward expects one value per name; with two, the order decides nothing.
     expect(readCookie("ward_refresh=one; ward_refresh=two", "ward_refresh")).toBeUndefined();
     expect(readCookie("ward_refresh=two; ward_refresh=one", "ward_refresh")).toBeUndefined();
     expect(readCookie("ward_session=a.b.c; theme=dark; ward_session=d.e.f", "ward_session")).toBeUndefined();
@@ -227,7 +210,6 @@ describe("readCookie", () => {
 
 describe("readCookies", () => {
   it("returns every value for a duplicated name, in header order", () => {
-    // Two copies of one name, in the order the header lists them.
     expect(readCookies("ward_session=new; theme=dark; ward_session=old", "ward_session")).toEqual(["new", "old"]);
     expect(readCookies("ward_session=old; ward_session=new", "ward_session")).toEqual(["old", "new"]);
   });
@@ -246,16 +228,12 @@ describe("secureCookiesFor", () => {
   });
 
   it("omits Secure only for plain HTTP on loopback", () => {
-    // Without this exception nobody can run the login flow locally: a browser
-    // does not store a Secure cookie over http://127.0.0.1 at all.
     expect(secureCookiesFor("http://127.0.0.1:8787")).toBe(false);
     expect(secureCookiesFor("http://localhost:5173")).toBe(false);
     expect(secureCookiesFor("http://[::1]:8787")).toBe(false);
   });
 
   it("still sets Secure for plain HTTP on a real host — the dangerous case", () => {
-    // A session cookie crossing a network in the clear is the failure this must
-    // not enable. It fails closed: the cookie is simply not stored.
     expect(secureCookiesFor("http://gandolh.ro")).toBe(true);
     expect(secureCookiesFor("http://192.168.1.10:8787")).toBe(true);
   });

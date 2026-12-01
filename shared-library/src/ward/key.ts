@@ -29,7 +29,6 @@ type CryptoKey = webcrypto.CryptoKey;
 /** The `client_assertion_type` for `private_key_jwt`. */
 export const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-/** How long a hand-built assertion is good for. Ward allows 15 s of clock skew. */
 const ASSERTION_LIFETIME_SECONDS = 60;
 
 /** A parsed client key, ready to sign with. */
@@ -43,7 +42,6 @@ export interface ClientKey {
 /** Thrown at boot for a `WARD_OIDC_CLIENT_KEY` that is not an Ed25519 private JWK. */
 export class InvalidClientKeyError extends Error {
   constructor(detail: string) {
-    // Never echo the value: it is the app's private key.
     super(`WARD_OIDC_CLIENT_KEY is not usable: ${detail}`);
     this.name = "InvalidClientKeyError";
   }

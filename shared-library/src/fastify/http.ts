@@ -21,11 +21,8 @@ export function credentialsBody(body: unknown): { username: string; password: st
   if (typeof body !== "object" || body === null) return undefined;
   const { username, password } = body as Record<string, unknown>;
   if (typeof username !== "string" || typeof password !== "string") return undefined;
-  // Trimmed: a trailing space in a username is invisible and never intended.
   const trimmed = username.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_USERNAME_LENGTH) return undefined;
-  // NOT trimmed: a space is a legitimate password character. Capped so an
-  // anonymous endpoint cannot be handed a multi-megabyte string.
   if (password.length === 0 || password.length > MAX_PASSWORD_LENGTH) return undefined;
   return { username: trimmed, password };
 }
@@ -35,7 +32,6 @@ export function passwordChangeBody(body: unknown): { currentPassword: string; ne
   const { currentPassword, newPassword } = body as Record<string, unknown>;
   if (typeof currentPassword !== "string" || typeof newPassword !== "string") return undefined;
   if (currentPassword.length === 0 || currentPassword.length > MAX_PASSWORD_LENGTH) return undefined;
-  // The new password's length rules are the policy's, answered with its codes.
   if (newPassword.length === 0) return undefined;
   return { currentPassword, newPassword };
 }

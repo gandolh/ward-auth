@@ -1,26 +1,3 @@
-/**
- * `npm run vendor -- <target dir>` — build, then write a vendored copy.
- *
- * A copy holds exactly six files (decisions-oidc.md, "What a copy holds"):
- * the two bundles, their two declaration files, a README and the LICENSE. No
- * source maps, no `package.json`: an app imports `./vendor/ward/ward-auth.js`
- * by relative path and has nothing to install.
- *
- * The README is generated here, and it names the version, the source
- * repository and where the upgrade notes are — and nothing else. **No local
- * path and no domain**: a copy lives in another repository, where a path on
- * the machine that built it means nothing and a domain is configuration.
- *
- * The target is resolved against the directory `npm` was invoked from
- * (`INIT_CWD`), not against `shared-library/`, which is where npm runs a
- * workspace script.
- *
- * Upgrading an app means running this over its existing `vendor/ward/`. The
- * six files are overwritten; anything else found there is refused rather than
- * deleted, because it is either an app's edit to a vendored file's neighbour
- * or a mistyped target, and neither should be removed silently.
- */
-
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

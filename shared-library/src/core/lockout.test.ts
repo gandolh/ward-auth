@@ -17,20 +17,10 @@ import {
 } from "./lockout.js";
 import { foldUsername } from "./identifiers.js";
 
-/**
- * The lockout counter, ported from Ward with its tests. The rules are Ward's;
- * the shape differs in one way — state lives in an instance from
- * `createLockout()` — so each test gets a fresh one instead of a reset call.
- * Ward's `console` and `account_password` surfaces are `register` and
- * `change_password` here.
- */
-
-/** Login from one address, aimed at one account. The common case. */
 function login(address: string, account?: string): LockoutTarget {
   return account === undefined ? { surface: "login", address } : { surface: "login", address, account };
 }
 
-/** Registration from one address. No account: nothing to forgive. */
 function register_(address: string): LockoutTarget {
   return { surface: "register", address };
 }
@@ -75,8 +65,6 @@ describe("checkLockout / recordFailure", () => {
     }
 
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
-    // The whole reason the key is an address: one address exhausting its
-    // attempts must not affect anybody else.
     expect(lockout.check(login("198.51.100.4")).allowed).toBe(true);
   });
 
@@ -86,8 +74,6 @@ describe("checkLockout / recordFailure", () => {
   });
 
   it("decides on the address alone, whatever accounts the guesses named", () => {
-    // The decision must NOT be per-account, or a wordlist gets a fresh budget
-    // for every username it tries.
     for (let i = 0; i < LOCKOUT_MAX_FAILURES; i += 1) {
       lockout.recordFailure(login("203.0.113.9", `victim-${i}`));
     }
@@ -97,7 +83,6 @@ describe("checkLockout / recordFailure", () => {
 });
 
 describe("reserveAttempt", () => {
-  /** Reserve, and fail the test if the gate refused. */
   function reserve(target: LockoutTarget): LockoutAttempt {
     const gate = lockout.reserveAttempt(target);
     if (!gate.allowed) throw new Error(`refused ${target.address}`);
@@ -107,16 +92,13 @@ describe("reserveAttempt", () => {
   it("counts attempts in flight against the same five as recorded failures", () => {
     const held = Array.from({ length: LOCKOUT_MAX_FAILURES }, () => reserve(login("203.0.113.9")));
 
-    // Five still running: the sixth is refused before any of them has failed.
     expect(lockout.reserveAttempt(login("203.0.113.9"))).toEqual({ allowed: false, retryAfterSeconds: 1 });
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
-    // Another address, and another surface from this one, are untouched.
     expect(lockout.check(login("198.51.100.4")).allowed).toBe(true);
     expect(lockout.check(register_("203.0.113.9")).allowed).toBe(true);
 
     for (const attempt of held) attempt.fail("alice");
 
-    // Five failures now: the refusal carries the whole window.
     const refused = lockout.reserveAttempt(login("203.0.113.9"));
     expect(refused.allowed).toBe(false);
     expect(refused.allowed === false && refused.retryAfterSeconds).toBeGreaterThan(LOCKOUT_WINDOW_SECONDS - 5);
@@ -135,8 +117,6 @@ describe("reserveAttempt", () => {
     for (let i = 0; i < LOCKOUT_MAX_FAILURES - 2; i += 1) reserve(login("203.0.113.9")).fail("bob");
     reserve(login("203.0.113.9")).succeed("alice");
 
-    // Alice's one is forgiven and the slot is free; bob's three still count,
-    // so two more failures trip the 429.
     reserve(login("203.0.113.9")).fail("bob");
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(true);
     reserve(login("203.0.113.9")).fail("bob");
@@ -153,7 +133,6 @@ describe("reserveAttempt", () => {
     succeeded.succeed("carol");
     succeeded.release();
 
-    // One failure recorded, no slot still taken: four more attempts get in.
     for (let i = 0; i < LOCKOUT_MAX_FAILURES - 1; i += 1) reserve(login("203.0.113.9")).fail("alice");
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
   });
@@ -171,7 +150,6 @@ describe("reserveAttempt", () => {
     reserve(login("198.51.100.4")).release();
     expect(lockout.size()).toBe(1);
 
-    // The window still ends where the one recorded failure put it.
     vi.setSystemTime(recordedAt + LOCKOUT_WINDOW_SECONDS * 1000 + 1);
     pending.release();
     for (let i = 0; i < LOCKOUT_MAX_FAILURES - 1; i += 1) lockout.recordFailure(login("203.0.113.9", "alice"));
@@ -191,7 +169,6 @@ describe("clearFailures", () => {
     }
     lockout.clearFailures(login("203.0.113.9", "alice"));
 
-    // A full fresh allowance, not one attempt away from a 429.
     for (let i = 0; i < LOCKOUT_MAX_FAILURES; i += 1) {
       expect(lockout.check(login("203.0.113.9")).allowed).toBe(true);
       lockout.recordFailure(login("203.0.113.9", "alice"));
@@ -200,18 +177,10 @@ describe("clearFailures", () => {
   });
 
   it("forgives only the account that authenticated, never the guesses aimed elsewhere", () => {
-    /**
-     * The finding: one valid account bought unlimited guessing. Four wrong
-     * guesses at a victim, one correct login as the attacker's own account, and
-     * the whole address counter went back to zero — 40 wrong guesses from one
-     * address with no `429` at all.
-     */
     for (let i = 0; i < 4; i += 1) lockout.recordFailure(login("203.0.113.9", "victim"));
 
     lockout.clearFailures(login("203.0.113.9", "attacker"));
 
-    // The victim's four are still counted, so the fifth trips the budget and
-    // the sixth request is refused.
     lockout.recordFailure(login("203.0.113.9", "victim"));
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
   });
@@ -223,7 +192,6 @@ describe("clearFailures", () => {
 
     lockout.clearFailures(login("203.0.113.9", "alice"));
 
-    // Two failures survive, so three more are tolerated and the fourth is not.
     for (let i = 0; i < 3; i += 1) {
       expect(lockout.check(login("203.0.113.9")).allowed).toBe(true);
       lockout.recordFailure(login("203.0.113.9", "victim"));
@@ -237,13 +205,10 @@ describe("clearFailures", () => {
     expect(lockout.size()).toBe(1);
 
     lockout.clearFailures(login("203.0.113.9", "alice"));
-    // Not a live zero-count entry occupying a slot under the cap.
     expect(lockout.size()).toBe(0);
   });
 
   it("never forgives the overflow past the per-address account cap", () => {
-    // The breakdown is fed by anonymous input, so it is capped. Past the cap
-    // the attribution is lost but the COUNT is not, and no success clears it.
     for (let i = 0; i < LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS + 5; i += 1) {
       lockout.recordFailure(login("203.0.113.9", `guess-${i}`));
     }
@@ -252,17 +217,11 @@ describe("clearFailures", () => {
       lockout.clearFailures(login("203.0.113.9", `guess-${i}`));
     }
 
-    // The five that landed in the overflow bucket are still counted.
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
   });
 });
 
 describe("per-surface budgets", () => {
-  /**
-   * Ward's finding, both directions: when two surfaces shared one budget, five
-   * wrong attempts at one made a correct attempt at the other answer `429`.
-   * Here that would let a registration flood lock existing users out of login.
-   */
   it("exhausting /login leaves /register untouched", () => {
     for (let i = 0; i < LOCKOUT_MAX_FAILURES + 1; i += 1) {
       lockout.recordFailure(login("203.0.113.9", "alice"));
@@ -287,7 +246,6 @@ describe("per-surface budgets", () => {
 
     lockout.clearFailures(login("203.0.113.9", "alice"));
 
-    // Registration's three survive: two more are tolerated, the third is not.
     for (let i = 0; i < 2; i += 1) {
       expect(lockout.check(register_("203.0.113.9")).allowed).toBe(true);
       lockout.recordFailure(register_("203.0.113.9"));
@@ -301,13 +259,6 @@ describe("per-surface budgets", () => {
     expect(lockout.size()).toBe(2);
   });
 
-  /**
-   * `POST /password` takes the **current** password as input, so it is
-   * a credential surface and gets its own member. Borrowing `"login"` would be
-   * worse here than the registration case above: guessing a current password would
-   * spend the budget for the login form, which is precisely how the person
-   * would recover from having had their password changed under them.
-   */
   it("gives /password its own budget in both directions", () => {
     const selfService = (address: string, account?: string): LockoutTarget =>
       account === undefined
@@ -322,7 +273,6 @@ describe("per-surface budgets", () => {
     expect(lockout.check(login("203.0.113.9"))).toEqual({ allowed: true });
     expect(lockout.check(register_("203.0.113.9"))).toEqual({ allowed: true });
 
-    // And the other way round.
     lockout = createLockout({ now: () => Date.now() });
     for (let i = 0; i < LOCKOUT_MAX_FAILURES + 1; i += 1) {
       lockout.recordFailure(login("203.0.113.9", "alice"));
@@ -344,7 +294,6 @@ describe("expiry", () => {
 
     vi.setSystemTime(new Date(Date.now() + (LOCKOUT_WINDOW_SECONDS + 1) * 1000));
     expect(lockout.check(login("203.0.113.9"))).toEqual({ allowed: true });
-    // And the entry is actually gone, not merely reported as allowed.
     expect(lockout.size()).toBe(0);
   });
 
@@ -356,9 +305,6 @@ describe("expiry", () => {
       lockout.recordFailure(login("203.0.113.9", "alice"));
     }
 
-    // Wait most of the window, then fail once more. A fixed window would expire
-    // on schedule and hand out a free attempt every 15 minutes; a sliding one
-    // pushes the expiry out.
     vi.setSystemTime(new Date(Date.now() + (LOCKOUT_WINDOW_SECONDS - 10) * 1000));
     lockout.recordFailure(login("203.0.113.9", "alice"));
 
@@ -369,8 +315,6 @@ describe("expiry", () => {
 
 describe("the cap", () => {
   it("never exceeds LOCKOUT_MAX_ENTRIES, because an uncapped map is the DoS", () => {
-    // One failed login from each of many spoofed addresses is cheap to send.
-    // Uncapped, that is one map entry each, held for the life of the process.
     for (let i = 0; i < LOCKOUT_MAX_ENTRIES + 500; i += 1) {
       lockout.recordFailure(login(`10.0.${Math.floor(i / 256)}.${i % 256}`, "alice"));
     }
@@ -384,45 +328,27 @@ describe("the cap", () => {
     }
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
 
-    // A flood just under the cap: the attacker's own addresses fill the map
-    // from the front, and 203.0.113.9 was inserted before them...
     for (let i = 0; i < LOCKOUT_MAX_ENTRIES - 10; i += 1) {
       lockout.recordFailure(login(`10.0.${Math.floor(i / 256)}.${i % 256}`, "alice"));
     }
 
-    // ...so it is still there. Eviction only reaches it once the flood exceeds
-    // the whole cap, which is documented as an accepted loss: the worst an
-    // attacker gains is the attempts they already had.
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
   });
 
   it("evicts least recently FAILED, so a still-failing address is not the first to go", () => {
-    /**
-     * The finding: `recordFailure` incremented an existing entry in place, and a
-     * `Map` keeps an existing key's original position. Combined with
-     * front-first eviction that made the address which had been failing
-     * *longest* the first live counter a flood dropped — precisely backwards,
-     * and not what the note in `makeRoom` assumes. Delete-then-set fixes it.
-     */
     const attacker = "198.51.100.7";
 
-    // Inserted first, so under the old behaviour it sat at position zero for
-    // the rest of its life.
     lockout.recordFailure(login(attacker, "alice"));
 
     for (let i = 0; i < LOCKOUT_MAX_ENTRIES - 50; i += 1) {
       lockout.recordFailure(login(`10.1.${Math.floor(i / 256)}.${i % 256}`, "alice"));
     }
 
-    // It keeps failing — it is the *most* recently failed key by the end of
-    // this loop, and therefore the last thing eviction should reach.
     for (let i = 0; i < LOCKOUT_MAX_FAILURES; i += 1) {
       lockout.recordFailure(login(attacker, "alice"));
     }
     expect(lockout.check(login(attacker)).allowed).toBe(false);
 
-    // Now push the map over the cap. Eviction takes from the front, which is
-    // now the earliest of the flood rather than the attacker.
     for (let i = 0; i < 200; i += 1) {
       lockout.recordFailure(login(`10.2.${Math.floor(i / 256)}.${i % 256}`, "alice"));
     }
@@ -433,17 +359,10 @@ describe("the cap", () => {
 });
 
 describe("the byte bound", () => {
-  /** The longest a `/login` username may be, before folding. */
   const SUBMITTED_MAX = 256;
-  /** A named account's stored key: `a:` and 22 base64url characters. */
   const ACCOUNT_KEY_LENGTH = 24;
-  /** The longest counter key for any address `lockoutKeyFor` derives. */
   const COUNTER_KEY_MAX = 40;
 
-  /**
-   * A name at the submitted cap made of U+FDFA, which NFKC folds to eighteen
-   * characters, ending in `last` so names can differ only at the very end.
-   */
   function longName(last: string): string {
     return foldUsername(`${"ﷺ".repeat(SUBMITTED_MAX - 1)}${last}`);
   }
@@ -451,8 +370,6 @@ describe("the byte bound", () => {
   it("stores a fixed-length key per account, however long the folded name", () => {
     expect(longName("a").length).toBeGreaterThan(SUBMITTED_MAX * 17);
 
-    // A hundred addresses, each failing for five long names: as many named
-    // accounts as the gate lets one counter hold.
     const addresses = Array.from({ length: 100 }, (_, i) => `198.51.${Math.floor(i / 256)}.${i % 256}`);
     for (const address of addresses) {
       for (const last of ["a", "b", "c", "d", "e"]) lockout.recordFailure(login(address, longName(last)));
@@ -477,12 +394,10 @@ describe("the byte bound", () => {
       lockout.recordFailure(login("203.0.113.9", longName("a")));
     }
 
-    // A success as the other name forgives nothing aimed at this one...
     lockout.clearFailures(login("203.0.113.9", longName("b")));
     lockout.recordFailure(login("203.0.113.9", longName("a")));
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
 
-    // ...and a success as this one forgives all of it.
     lockout.clearFailures(login("203.0.113.9", longName("a")));
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(true);
     expect(lockout.size()).toBe(0);
@@ -491,17 +406,12 @@ describe("the byte bound", () => {
 
 describe("lockoutKeyFor", () => {
   it("uses the last X-Forwarded-For element when the peer is loopback", () => {
-    // Caddy appends the peer it observed, so the last element is the one a
-    // client cannot control. Taking the first — the usual "original client"
-    // convention — is the spoofable choice.
     expect(lockoutKeyFor("127.0.0.1", "1.2.3.4, 203.0.113.9")).toBe("203.0.113.9");
     expect(lockoutKeyFor("::1", "203.0.113.9")).toBe("203.0.113.9");
     expect(lockoutKeyFor("127.0.0.1", ["1.2.3.4", "203.0.113.9"])).toBe("203.0.113.9");
   });
 
   it("ignores X-Forwarded-For entirely when the peer is not loopback", () => {
-    // The app reachable directly means there is no trusted proxy behind the
-    // header, so a client could otherwise pick its own bucket at will.
     expect(lockoutKeyFor("203.0.113.9", "10.0.0.1")).toBe("203.0.113.9");
   });
 
@@ -512,7 +422,6 @@ describe("lockoutKeyFor", () => {
   });
 
   it("treats an IPv4-mapped address as the same address", () => {
-    // Otherwise picking a stack doubles the allowance.
     expect(lockoutKeyFor("127.0.0.1", "::ffff:203.0.113.9")).toBe("203.0.113.9");
     expect(lockoutKeyFor("::ffff:203.0.113.9", undefined)).toBe("203.0.113.9");
   });
@@ -525,8 +434,6 @@ describe("lockoutKeyFor", () => {
   });
 
   it("returns an IPv6 client's full address, not its /64", () => {
-    // The grouping belongs to the counter alone; what an app logs keeps the
-    // address the proxy saw.
     expect(lockoutKeyFor("127.0.0.1", "2001:db8:1:2::a")).toBe("2001:db8:1:2::a");
     expect(lockoutKeyFor("2001:db8:1:2::a", undefined)).toBe("2001:db8:1:2::a");
   });
@@ -538,25 +445,12 @@ describe("lockoutKeyFor", () => {
   });
 
   it("returns a single bucket rather than nothing when there is no address", () => {
-    // Throttling an unidentifiable caller is the safe direction; letting the
-    // attempt through uncounted is not.
     expect(lockoutKeyFor(undefined, undefined)).toBe("unknown");
     expect(lockoutKeyFor(null, undefined)).toBe("unknown");
   });
 });
 
 describe("the shared-bucket fallback is loud", () => {
-  /**
-   * The finding: a loopback peer with no `X-Forwarded-For` collapsed the whole
-   * estate into one counter **silently**. Driven through the route, three wrong
-   * logins for one user plus three for another earned the sixth request a `429`
-   * — and a correct login from an innocent third party got one too. One bucket,
-   * everyone in it, with no log line, metric or assertion to explain it.
-   *
-   * It still fails closed into a shared bucket (a per-request bucket would
-   * disable the lockout outright, which is worse). What changed is that it says
-   * so.
-   */
   it("warns when the peer is loopback and no forwarded address arrived", () => {
     const warn = vi.fn();
 
@@ -565,8 +459,6 @@ describe("the shared-bucket fallback is loud", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     const [detail, message] = warn.mock.calls[0] as [Record<string, unknown>, string];
     expect(detail).toEqual({ peer: "127.0.0.1", bucket: "127.0.0.1" });
-    // It has to name the consequence, not just the condition, or an operator
-    // reading it at 2am cannot tell whether it matters.
     expect(message).toContain("X-Forwarded-For");
     expect(message).toContain("429");
   });
@@ -601,13 +493,10 @@ describe("the shared-bucket fallback is loud", () => {
     for (let i = 0; i < 100; i += 1) lockoutKeyFor("127.0.0.1", undefined, { warn });
     expect(warn).toHaveBeenCalledTimes(1);
 
-    // Just short of the interval: still silent.
     vi.setSystemTime(new Date(Date.now() + (LOCKOUT_AMBIGUOUS_ADDRESS_WARN_INTERVAL_SECONDS - 1) * 1000));
     lockoutKeyFor("127.0.0.1", undefined, { warn });
     expect(warn).toHaveBeenCalledTimes(1);
 
-    // Past it: one more line, so a misconfiguration that is still there does
-    // not disappear from the log forever.
     vi.setSystemTime(new Date(Date.now() + 2_000));
     lockoutKeyFor("127.0.0.1", undefined, { warn });
     expect(warn).toHaveBeenCalledTimes(2);
@@ -625,7 +514,6 @@ describe("an IPv6 client's budget is its /64", () => {
     expect(lockout.check(login("2001:0DB8:0001:0002:ffff:ffff:ffff:ffff")).allowed).toBe(false);
     expect(lockout.size()).toBe(1);
 
-    // The neighbouring /64 is another client.
     expect(lockout.check(login("2001:db8:1:3::a")).allowed).toBe(true);
   });
 
@@ -651,10 +539,8 @@ describe("an IPv6 client's budget is its /64", () => {
       lockout.recordFailure(login(hex, "alice"));
     }
 
-    // The dotted spelling, mapped or not, is the same client...
     expect(lockout.check(login("203.0.113.9")).allowed).toBe(false);
     expect(lockout.check(login("::ffff:203.0.113.9")).allowed).toBe(false);
-    // ...and its IPv4 neighbour, in either spelling, is not.
     expect(lockout.check(login("203.0.113.10")).allowed).toBe(true);
     expect(lockout.check(login("::ffff:cb00:710a")).allowed).toBe(true);
   });
@@ -667,12 +553,6 @@ describe("an IPv6 client's budget is its /64", () => {
 });
 
 describe("trusted proxies", () => {
-  /**
-   * Ward's lockout outage of 2026-10-13, which 0.2.0 inherited: in a container the socket peer is
-   * a Docker bridge address, never loopback, so loopback-only trust ignored
-   * `X-Forwarded-For` for every request and five bad passwords from anyone
-   * locked everyone out for fifteen minutes.
-   */
   const bridge = parseTrustedProxies("172.16.0.0/12");
 
   beforeEach(() => {
@@ -697,8 +577,6 @@ describe("trusted proxies", () => {
   });
 
   it("never reads a spoofed first element, however many there are", () => {
-    // What a client sends is everything but the last element; the proxy
-    // appends the one it saw.
     const key = (header: string) => lockoutKeyFor("172.19.0.3", header, { trustedProxies: bridge });
     expect(key("10.0.0.1, 198.51.100.7")).toBe("198.51.100.7");
     expect(key("10.0.0.1, 10.0.0.2, 10.0.0.3, 198.51.100.7")).toBe("198.51.100.7");
@@ -706,18 +584,14 @@ describe("trusted proxies", () => {
   });
 
   it("matches an IPv4-mapped IPv6 peer against IPv4 ranges", () => {
-    // Node reports an IPv4 peer on a dual-stack socket as `::ffff:a.b.c.d`.
     expect(lockoutKeyFor("::ffff:172.19.0.3", "198.51.100.7", { trustedProxies: bridge })).toBe("198.51.100.7");
-    // The hex spelling of the same address.
     expect(lockoutKeyFor("::ffff:ac13:3", "198.51.100.7", { trustedProxies: bridge })).toBe("198.51.100.7");
     expect(lockoutKeyFor("::ffff:127.0.0.1", "198.51.100.7")).toBe("198.51.100.7");
-    // And a mapped entry means the IPv4 range it maps.
     const mapped = parseTrustedProxies("::ffff:172.16.0.0/108");
     expect(lockoutKeyFor("172.19.0.3", "198.51.100.7", { trustedProxies: mapped })).toBe("198.51.100.7");
   });
 
   it("gives six callers behind a trusted proxy six budgets", () => {
-    // The acceptance, at the unit level: the seventh caller is not locked out.
     const lockout = createLockout();
     for (let caller = 1; caller <= 6; caller += 1) {
       const address = lockoutKeyFor("172.19.0.3", `198.51.100.${caller}`, {
@@ -738,19 +612,16 @@ describe("trusted proxies", () => {
     expect(key("unknown")).toBe("172.19.0.3");
     expect(key("198.51.100.7:4711")).toBe("172.19.0.3");
     expect(key("2001:db8::1:2::3")).toBe("172.19.0.3");
-    // The last element decides; an earlier address is never used instead.
     expect(key("198.51.100.7, not-an-ip")).toBe("172.19.0.3");
     expect(key(["198.51.100.7", "not-an-ip"])).toBe("172.19.0.3");
     expect(lockoutKeyFor("127.0.0.1", "198.51.100.7, not-an-ip")).toBe("127.0.0.1");
 
-    // Said once, as the no-header case says it.
     expect(warn).toHaveBeenCalledTimes(1);
     expect((warn.mock.calls[0] as [Record<string, unknown>, string])[0]).toEqual({
       peer: "172.19.0.3",
       bucket: "172.19.0.3",
     });
 
-    // Addresses in every spelling the proxy may use still count.
     expect(key("[2001:db8::1]:4711")).toBe("2001:db8::1");
     expect(key("::ffff:198.51.100.7")).toBe("198.51.100.7");
   });
@@ -775,8 +646,6 @@ describe("trusted proxies", () => {
   });
 
   it("warns, throttled, when a header from an untrusted peer is ignored", () => {
-    // The production symptom of that outage said nothing at all; this is the line
-    // that would have named it.
     const warn = vi.fn();
 
     for (let i = 0; i < 10; i += 1) lockoutKeyFor("172.19.0.3", "198.51.100.7", { warn });
@@ -787,7 +656,6 @@ describe("trusted proxies", () => {
     expect(message).toContain("AUTH_TRUSTED_PROXIES");
     expect(message).toContain("429");
 
-    // No header, nothing ignored, nothing to say.
     const quiet = vi.fn();
     resetLockoutWarningForTests();
     lockoutKeyFor("203.0.113.9", undefined, { warn: quiet });
@@ -826,7 +694,6 @@ describe("parseTrustedProxies", () => {
   ])("refuses %j", (entry, why) => {
     expect(() => parseTrustedProxies(entry)).toThrow(TypeError);
     expect(() => parseTrustedProxies(`10.0.0.0/8, ${entry}`)).toThrow(why);
-    // The message names the entry, so a boot failure says which one.
     expect(() => parseTrustedProxies(entry)).toThrow(JSON.stringify(entry));
   });
 });

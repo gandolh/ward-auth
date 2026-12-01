@@ -37,9 +37,6 @@ describe("generateSubject", () => {
   });
 
   it("never repeats across a large sample", () => {
-    // Not a proof — 128 bits makes a proof unnecessary — but it catches the
-    // failure this guards against: a generator quietly turned into a counter,
-    // a constant, or a seeded PRNG. Any of those collide immediately here.
     const sample = 50_000;
     const seen = new Set<string>();
 
@@ -51,8 +48,6 @@ describe("generateSubject", () => {
   });
 
   it("is not sequential — successive subjects share no prefix structure", () => {
-    // A counter, or a timestamp-derived id, produces neighbouring values whose
-    // leading characters barely move. Random ones do not.
     const first = generateSubject();
     const second = generateSubject();
 
@@ -85,10 +80,6 @@ describe("subjects are unique per account", () => {
   });
 
   it("is the database refusing, not the generator — a reused subject is rejected", () => {
-    // The generator makes a collision impossible in practice; the PRIMARY KEY
-    // makes it impossible in fact. If the generator were ever broken, this is
-    // the constraint that turns a silent cross-account data leak into a loud
-    // insert failure.
     const alice = seedUser(db, "alice");
 
     expect(() =>
@@ -157,7 +148,6 @@ describe("username is the canonical identifier", () => {
 });
 
 describe("a name that reads the same as another account's is taken", () => {
-  /** Escaped, so each fixture says which character it carries. */
   const lookalikes = {
     "Cyrillic а": "\u0430lice",
     "full-width ａ": "\uff41lice",
@@ -198,7 +188,6 @@ describe("a name that reads the same as another account's is taken", () => {
     seedUser(db, "alice");
 
     for (const [label, name] of Object.entries(lookalikes)) {
-      // The full-width one folds onto `alice` (NFKC), so the UNIQUE constraint refuses it first.
       const refusal = label === "full-width ａ" ? /UNIQUE constraint failed/ : UsernameLookalikeError;
       expect(() => createUser(db, { username: name, passwordHash: "scrypt$y" }), label).toThrowError(refusal);
     }
@@ -287,9 +276,7 @@ describe("account lifecycle", () => {
     const alice = seedUser(db, "alice");
     expect(deleteUser(db, alice.subject)).toBe(true);
 
-    // The name can be taken again...
     const reused = seedUser(db, "alice");
-    // ...but the subject the apps stored is not handed to the new account.
     expect(reused.subject).not.toBe(alice.subject);
     expect(findUserBySubject(db, alice.subject)).toBeUndefined();
   });

@@ -16,12 +16,6 @@ import { PasswordPolicyError, spendDummyHash, verifyPassword } from "./password.
 import { createSqliteStore, type SqliteAuthStore } from "../store/sqlite.js";
 import { UserIdTakenError, UsernameTakenError } from "../store/types.js";
 
-/**
- * Accounts and sessions over a real SQLite store, with an injected clock so
- * expiry and renewal are tested by moving time rather than by waiting.
- */
-
-// Pass-through spies: the real hashes run, and the test can see that they did.
 vi.mock("./password.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./password.js")>();
   return {
@@ -100,7 +94,6 @@ describe("createUser", () => {
     for (const username of ["alice", "bob", "rnodern"]) {
       await accounts.createUser({ username, password: "correct horse", role: "r" });
     }
-    // A capital I for l, a zero for o, a Cyrillic а for a Latin a, and an M that lower-cases to rn.
     for (const username of ["AIice", "b0b", "\u0430lice", "MODERN"]) {
       await expect(
         accounts.createUser({ username, password: "correct horse", role: "r" }),
@@ -148,11 +141,6 @@ describe("verifyCredentials", () => {
     expect(spendDummyHash).not.toHaveBeenCalled();
   });
 
-  /**
-   * The enumeration defence, asserted structurally: an unknown username and a
-   * user with no local password both spend a hash, so neither answers faster
-   * than a wrong password does.
-   */
   it("spends the dummy hash for an unknown username", async () => {
     expect(await accounts.verifyCredentials("nobody", "correct horse")).toBeUndefined();
     expect(spendDummyHash).toHaveBeenCalledTimes(1);
@@ -264,7 +252,6 @@ describe("sessions", () => {
     const { token } = await accounts.startSession(userId);
     const ceiling = START + SESSION_ABSOLUTE_SECONDS * 1000;
 
-    // Active every day: always renewed, never idle.
     for (let day = 1; day < 30; day += 1) {
       clock = START + day * DAY;
       const resolved = await accounts.resolveSession(token);
@@ -374,7 +361,6 @@ describe("renameUser", () => {
     await expect(accounts.renameUser(userId, "b0b")).rejects.toBeInstanceOf(UsernameTakenError);
     expect(await accounts.findUserById(userId)).toMatchObject({ username: "user-1a2b3c4d" });
 
-    // A capital I where the user's own name has a 1: both read as l.
     expect(await accounts.renameUser(userId, "user-Ia2b3c4d")).toMatchObject({ username: "user-Ia2b3c4d" });
   });
 
@@ -400,13 +386,10 @@ describe("disableUser and enableUser", () => {
     expect(disabled).toMatchObject({ id: userId, disabled: true });
     expect(store.findUserById(userId)?.disabledAt).toBe(clock);
 
-    // The open session stops on its next request, and its row is gone.
     expect(await accounts.resolveSession(token)).toBeUndefined();
     expect(store.findSession(other.session.idHash)).toBeUndefined();
-    // Password sign-in fails exactly as a wrong password does.
     expect(await accounts.verifyCredentials("alice", "correct horse")).toBeUndefined();
     await expect(accounts.startSession(userId)).rejects.toThrow(UserDisabledError);
-    // The row stays, and says so to the app.
     expect(await accounts.findUserById(userId)).toMatchObject({ disabled: true });
   });
 
@@ -420,7 +403,6 @@ describe("disableUser and enableUser", () => {
   });
 
   it("refuses a session minted in a race with the disable, and deletes it", async () => {
-    // As if startSession read the user just before the stamp landed.
     store.setDisabled(userId, clock, clock);
     const idHash = hashSessionToken("raced");
     store.createSession({
@@ -480,7 +462,6 @@ describe("seedUsers", () => {
     ]);
 
     expect(result).toEqual({ created: ["bob"], existing: ["Alice"] });
-    // Not reset: the seed never overwrites what a person changed.
     expect(await accounts.verifyCredentials("alice", "alice's own")).toMatchObject({
       role: "admin",
     });
@@ -488,7 +469,6 @@ describe("seedUsers", () => {
       role: "member",
     });
 
-    // And a second run is a no-op.
     expect(await seedUsers(accounts, [{ username: "bob", password: "x".repeat(8), role: "r" }])).toEqual({
       created: [],
       existing: ["bob"],

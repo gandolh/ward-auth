@@ -118,8 +118,6 @@ export function migrateSqlite(db: SqliteHandle, migrations: readonly Migration[]
   const current = Number(row?.version ?? 0);
   const known = migrations.at(-1)?.version ?? 0;
 
-  // An older copy over a newer database would run against tables it does not
-  // understand. Refuse at boot rather than fail somewhere stranger later.
   if (current > known) throw new SchemaTooNewError(current, known);
 
   const record = db.prepare("INSERT INTO auth_migrations (version, name, applied_at) VALUES (?, ?, ?)");
@@ -196,7 +194,6 @@ function toSession(row: SessionRow): SessionRecord {
   return {
     idHash: row.id_hash,
     userId: row.user_id,
-    // The CHECK constraint keeps anything else out of the column.
     origin: row.origin as SessionOrigin,
     wardSid: row.ward_sid,
     createdAt: Number(row.created_at),
@@ -213,8 +210,6 @@ function toSession(row: SessionRow): SessionRecord {
 export function createSqliteStore(db: SqliteHandle, options: SqliteStoreOptions = {}): SqliteAuthStore {
   migrateSqlite(db, options.migrations ?? SQLITE_MIGRATIONS);
 
-  // Prepared once. Both drivers keep a prepared statement valid for the life
-  // of the connection.
   const s = {
     userById: db.prepare("SELECT * FROM auth_users WHERE id = ?"),
     userByFolded: db.prepare("SELECT * FROM auth_users WHERE username_folded = ?"),
@@ -252,10 +247,6 @@ export function createSqliteStore(db: SqliteHandle, options: SqliteStoreOptions 
   };
 
   function insertUser(user: NewUserRecord): UserRecord {
-    // Checked inside the caller's savepoint rather than by catching the
-    // constraint error: the two drivers report a UNIQUE violation with
-    // different error shapes, and an explicit check gives one typed error on
-    // both.
     if (s.userById.get(user.id) !== undefined) throw new UserIdTakenError();
     if (s.userByFolded.get(user.usernameFolded) !== undefined) throw new UsernameTakenError();
     s.insertUser.run(
@@ -272,14 +263,6 @@ export function createSqliteStore(db: SqliteHandle, options: SqliteStoreOptions 
     return toUser(s.userById.get(user.id) as UserRow);
   }
 
-  /**
-   * The look-alike rule: throws `UsernameTakenError` when a user other than
-   * `userId` has this key. Called after the write, inside the caller's
-   * savepoint, so the write has taken SQLite's write lock and no other
-   * connection's write lands between the two; a throw rolls the write back.
-   * The column is not UNIQUE, because users that shared a key when migration
-   * 5 ran all stay, so this is a lookup rather than a constraint.
-   */
   function refuseSkeletonHeldByAnother(usernameSkeleton: string, userId: string): void {
     if (s.otherWithSkeleton.get(usernameSkeleton, userId) !== undefined) throw new UsernameTakenError();
   }
@@ -319,7 +302,6 @@ export function createSqliteStore(db: SqliteHandle, options: SqliteStoreOptions 
 
     setUsername(userId: string, username: string, usernameFolded: string, usernameSkeleton: string, now: number): void {
       inSavepoint(db, () => {
-        // Checked rather than caught, for the reason `insertUser` gives.
         const holder = s.userByFolded.get(usernameFolded) as UserRow | undefined;
         if (holder !== undefined && holder.id !== userId) throw new UsernameTakenError();
         s.setUsername.run(username, usernameFolded, usernameSkeleton, now, userId);

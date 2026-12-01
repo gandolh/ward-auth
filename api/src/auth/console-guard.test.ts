@@ -8,16 +8,6 @@ import { join } from "node:path";
 import { generateSigningKeyFile } from "../tokens/keygen.js";
 import { newFamilyId } from "../db/refresh-tokens.js";
 
-/**
- * The console gate, both directions.
- *
- * The Fastify instance here is built by hand rather than through `buildApp()`,
- * deliberately: going through it would couple this suite to every route
- * `buildApp()` registers. A bare instance with one guarded route is also a
- * more honest test of the guard — nothing else in the request lifecycle can be
- * doing the rejecting.
- */
-
 const ORIGIN = "https://gandolh.ro";
 
 let dir: string;
@@ -36,8 +26,6 @@ beforeAll(async () => {
   process.env["WARD_ADMIN_PASSWORD"] = "a-long-random-break-glass-password";
   process.env["WARD_SIGNING_KEY_PATH"] = join(dir, "signing-key.pem");
   process.env["WARD_PUBLIC_ORIGIN"] = ORIGIN;
-  // Mail is part of the required environment contract. `file`
-  // transport needs no SMTP credentials, which is the point of having a mode.
   process.env["WARD_MAIL_TRANSPORT"] = "file";
   process.env["WARD_MAIL_FILE_DIR"] = "api/mail-outbox";
   process.env["WARD_MAIL_FROM"] = "ward@gandolh.ro";
@@ -50,7 +38,6 @@ beforeAll(async () => {
   ({ mintAccessToken } = await import("../tokens/service.js"));
 
   app = await testFastify({ logger: false });
-  // Stands in for the admin routes, attached exactly the way they attach.
   app.get("/console/probe", { preHandler: guard.requireConsoleSession }, async (request, reply) => {
     const session = guard.getConsoleSession(request);
     return reply.code(200).send({ reached: true, sessionId: session?.id ?? null });
@@ -107,12 +94,6 @@ describe("the console guard admits a live console session", () => {
 });
 
 describe("the console guard rejects everything else with one opaque 401", () => {
-  /**
-   * Collected in one table on purpose. Every one of these must produce a
-   * byte-identical response: the caller must not be able to tell whether a
-   * console credential exists, whether a session ever existed, or whether one
-   * has just timed out.
-   */
   it("answers identically to a missing, malformed, unknown and expired cookie", async () => {
     vi.useFakeTimers();
     const { token: expiredToken } = superuser.openConsoleSession();
@@ -141,10 +122,8 @@ describe("the console guard rejects everything else with one opaque 401", () => 
       expect(response.statusCode).toBe(401);
       expect(response.json()).toEqual({ error: "unauthorized" });
       expect(response.headers["cache-control"]).toBe("no-store");
-      // No native credential prompt, and no scheme to probe.
       expect(response.headers["www-authenticate"]).toBeUndefined();
     }
-    // Every body byte-identical, so there is no oracle in the payload either.
     expect(new Set(responses.map((response) => response.body)).size).toBe(1);
   });
 
@@ -170,7 +149,6 @@ describe("the console guard rejects everything else with one opaque 401", () => 
       }
     }
 
-    // Refused, not ended: each cookie alone still opens the console.
     for (const token of [live, otherLive]) {
       const alone = await app.inject({ method: "GET", url: "/console/probe", headers: { cookie: cookie(token) } });
       expect(alone.statusCode).toBe(200);
@@ -178,20 +156,9 @@ describe("the console guard rejects everything else with one opaque 401", () => 
   });
 
   it("rejects an ordinary account's access token, in either cookie", async () => {
-    /**
-     * The first of the two directions the gate must hold. An ordinary account's
-     * access token is a real, currently-valid, Ward-signed JWT — and it opens
-     * nothing on the console. The superuser gate is not "any authenticated
-     * caller"; there is no `ward:admin` grant and no token that substitutes for
-     * the break-glass credential.
-     *
-     * The mirror direction — a console token rejected by the token layer's
-     * verify — is asserted in `superuser.test.ts`.
-     */
     const { token: accessToken } = await mintAccessToken("f".repeat(32), newFamilyId());
-    expect(accessToken.split(".")).toHaveLength(3); // it really is a JWT
+    expect(accessToken.split(".")).toHaveLength(3);
 
-    // In the console cookie, where the guard actually looks.
     const asConsole = await app.inject({
       method: "GET",
       url: "/console/probe",
@@ -199,13 +166,10 @@ describe("the console guard rejects everything else with one opaque 401", () => 
     });
     expect(asConsole.statusCode).toBe(401);
 
-    // And in the `Path=/` session cookie, which is where it really lives on this
-    // single origin — the guard must not so much as look at it.
     const asSession = await app.inject({
       method: "GET",
       url: "/console/probe",
       headers: { cookie: `ward_session=${accessToken}` },
-      // A bearer header too, in case anyone later reaches for one.
     });
     expect(asSession.statusCode).toBe(401);
 
@@ -221,8 +185,6 @@ describe("the console guard rejects everything else with one opaque 401", () => 
     const response = await app.inject({ method: "GET", url: "/console/probe" });
 
     expect(response.statusCode).toBe(401);
-    // The handler's own marker is absent, so the hook genuinely stopped the
-    // lifecycle rather than merely setting a status.
     expect(response.body).not.toContain("reached");
   });
 

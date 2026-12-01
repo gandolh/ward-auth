@@ -5,12 +5,6 @@ import { z } from "zod";
 
 import { errorsPlugin } from "./errors.js";
 
-/**
- * The error plugin on a bare Fastify with the zod compilers, and routes that
- * fail each way. `app.test.ts` drives the same handler through the real
- * `buildApp()`.
- */
-
 const SECRET = "a-submitted-password-0123";
 
 const routes: FastifyPluginAsyncZod = async (scope) => {

@@ -10,16 +10,6 @@ import { grantRole, listGrantsForApp, SUPERUSER_ACTOR } from "../../db/grants.js
 import { freshDb, seedUser } from "../../db/test-support.js";
 import { adminAppsRoutes } from "./apps.js";
 
-/**
- * `GET`/`POST /console/apps` and `GET`/`PATCH`/`DELETE /console/apps/:slug`.
- *
- * A bare Fastify instance registering only this plugin, so nothing else in the
- * request lifecycle can be doing the accepting or the rejecting. The console
- * session is minted directly through `openConsoleSession()` rather than by
- * posting to `/console/login`, which keeps this suite independent of the console's
- * credential path — that path has its own tests.
- */
-
 let db: Database.Database;
 let app: FastifyInstance;
 let cookie: string;
@@ -71,20 +61,11 @@ describe("the gate", () => {
       expect(response.json()).toEqual({ error: "unauthorized" });
     }
 
-    // Nothing reached the database, so nothing was audited.
     expect(listAudit(db)).toHaveLength(0);
   });
 });
 
 describe("creating an app", () => {
-  /**
-   * **The headline assertion of this file.**
-   *
-   * A new app is closed to strangers unless the request says otherwise, and it
-   * confers nothing. This is the whole reason the flag exists: the rejected
-   * alternative — registration open at Ward itself — meant a newly-added app was
-   * reachable by strangers until somebody remembered to close it.
-   */
   it("defaults to closed registration with no baseline role", async () => {
     const response = await asConsole({
       method: "POST",
@@ -100,7 +81,6 @@ describe("creating an app", () => {
       baselineRole: null,
     });
 
-    // And in the row, not merely in the response.
     const row = getApp(db, "atrium")!;
     expect(row.public_registration).toBe(0);
     expect(row.baseline_role).toBeNull();
@@ -117,12 +97,6 @@ describe("creating an app", () => {
     expect(response.json().app).toMatchObject({ publicRegistration: true, baselineRole: "user" });
   });
 
-  /**
-   * The schema CHECK `public_registration = 0 OR baseline_role IS NOT NULL`
-   * would refuse this anyway. What is asserted is that the *route* refuses it
-   * with a code the console can act on, rather than letting a `SqliteError`
-   * become the error handler's `500 {"error":"internal"}`.
-   */
   it("refuses to open an app with no baseline role, cleanly", async () => {
     const response = await asConsole({
       method: "POST",
@@ -446,11 +420,6 @@ describe("the OIDC client registration", () => {
   });
 });
 
-/**
- * The route's input is checked by its schema now, not by hand; a request that
- * fails it gets exactly the body the hand-written check sent, with no issue
- * list.
- */
 it("answers a malformed parameter or body with exactly the old 400 body", async () => {
   for (const init of [
     { method: "GET", url: `/console/apps/${"a".repeat(65)}` },

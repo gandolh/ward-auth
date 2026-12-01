@@ -6,13 +6,6 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * `WARD_TRUSTED_PROXIES`, in a child process for the reason
- * `config.mail.test.ts` gives: `config.ts` validates at import and exits. Unset
- * is a valid Ward that trusts loopback only; a malformed entry stops the boot
- * and names both the variable and the entry, because a typo here silently
- * widens or narrows whose `X-Forwarded-For` the login lockout believes.
- */
 const HERE = resolve(fileURLToPath(import.meta.url), "..");
 const REPO_ROOT = resolve(HERE, "..", "..");
 const configPath = join(HERE, "config.ts");

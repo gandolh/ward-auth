@@ -9,24 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { DENIAL_DESCRIPTIONS } from "./denials.js";
 
-/**
- * Ward as an OpenID Connect provider, end to end, through the real `buildApp()`.
- *
- * Same discipline as `integration/estate.test.ts`: a real on-disk database, a
- * real generated Ed25519 key, `app.inject()` and no port, and every import of
- * `config.js` dynamic so the environment below is in place first.
- *
- * ## The browser is simulated with external URLs
- *
- * Everything here is addressed the way a browser behind Caddy addresses it —
- * `https://ward.test/ward-api/oidc/auth`, not `/oidc/auth` — and `browser()`
- * strips `/ward-api` itself before injecting, exactly as `handle_path` does.
- * Its cookie jar honours `Path`, so a cookie scoped where the flow cannot see
- * it breaks the flow here too. That is the only way these tests can catch the
- * prefix bug class integrating.md rule 2 is about: an internal URL leaking into
- * a redirect fails the moment the test tries to follow it.
- */
-
 const ORIGIN = "https://ward.test";
 const STRIPPED = "/ward-api";
 const ISSUER = `${ORIGIN}${STRIPPED}/oidc`;
@@ -100,8 +82,6 @@ beforeAll(async () => {
   mod.apps.createApp(db, { slug: "atrium", name: "Atrium" });
   mod.apps.createApp(db, { slug: "prm", name: "Public Resource Map" });
 
-  // Registered through the console route, the way an operator does it, with
-  // the public half the key script prints.
   const consoleCookie = await consoleLogin();
   const publicJwk = { ...clientKey };
   delete publicJwk.d;
@@ -126,10 +106,6 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// A browser: external URLs in, `handle_path` applied, a Path-aware cookie jar
-// ---------------------------------------------------------------------------
-
 interface StoredCookie {
   value: string;
   path: string;
@@ -144,10 +120,8 @@ class Browser {
   private readonly jar = new Map<string, StoredCookie>();
   private readonly secondCopies: SecondCopy[] = [];
 
-  /** Requests an external URL on Ward's origin, as Caddy would forward it. */
   async request(method: "GET" | "POST", url: string, form?: Record<string, string>): Promise<LightMyRequestResponse> {
     const target = new URL(url);
-    // A helper, not a test: a wrong URL fails the test that asked for it.
     if (target.origin !== ORIGIN) throw new Error(`the browser only talks to Ward here: ${url}`);
     if (!target.pathname.startsWith(`${STRIPPED}/`)) throw new Error(`an API URL: ${url}`);
 
@@ -173,7 +147,6 @@ class Browser {
     return response;
   }
 
-  /** `POST /ward-api/login`, as Ward's login page sends it. */
   async signIn(username: string, password = PASSWORD): Promise<LightMyRequestResponse> {
     const response = await app.inject({
       method: "POST",
@@ -193,10 +166,6 @@ class Browser {
     this.jar.delete(name);
   }
 
-  /**
-   * Send a second value for a cookie name beside the jar's own, which Ward's
-   * responses never replace. `first` puts it ahead on the header.
-   */
   sendSecondCopy(name: string, value: string, path: string, first: boolean): void {
     this.secondCopies.push({ name, value, path, first });
   }
@@ -244,10 +213,6 @@ async function consoleLogin(): Promise<string> {
   return pair.split(";")[0]!.split("=")[1]!;
 }
 
-// ---------------------------------------------------------------------------
-// The app's side: PKCE, the authorization URL, the client assertion
-// ---------------------------------------------------------------------------
-
 interface Started {
   url: string;
   verifier: string;
@@ -292,7 +257,6 @@ async function clientAssertion(
     .sign(await importJWK(key, "EdDSA"));
 }
 
-/** The token request an app's server makes: no browser, no cookies. */
 async function exchange(code: string, verifier: string, assertion?: string): Promise<LightMyRequestResponse> {
   return app.inject({
     method: "POST",
@@ -316,26 +280,10 @@ function location(response: LightMyRequestResponse): string {
   return String(value);
 }
 
-/**
- * Follow the provider and the interaction until the browser leaves Ward's
- * origin, signing in at Ward's login page if it gets there. Returns the URL the
- * browser lands on at the app, and whether a password was asked for.
- */
-/**
- * Make every live Ward session a minute old: born before any authorization
- * the test starts next, so the provider's whole-second clock cannot count it
- * as signed in during that one.
- */
 function ageSessions(): void {
   db.prepare("UPDATE refresh_tokens SET issued_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-60 seconds')").run();
 }
 
-/**
- * Follow a sign-in until it leaves Ward. At the account chooser, `chooser`
- * says what the person picks: `continue` ("Continue as <name>"), `another`
- * (the form, signed in as `username`), or nothing, when the test expects no
- * chooser at all.
- */
 async function runFlow(
   browser: Browser,
   started: Started,
@@ -353,13 +301,11 @@ async function runFlow(
       expect(chooser, "the flow showed the account chooser").toBeDefined();
       const uid = at.searchParams.get("oidc")!;
       const resume = `${ORIGIN}${STRIPPED}/refresh/oidc/${uid}`;
-      // What Login.tsx reads to say "Continue as <name>".
       offered = (await browser.request("GET", `${resume}/client`)).json<{ account: string | null }>().account;
       if (chooser === "continue") {
         url = `${resume}/continue`;
         continue;
       }
-      // "Use another account" is the plain form, handled below.
       url = `${ORIGIN}/ward/login?oidc=${uid}`;
       continue;
     }
@@ -370,14 +316,11 @@ async function runFlow(
       const uid = at.searchParams.get("oidc")!;
       const signedIn = await browser.signIn(username!);
       expect(signedIn.statusCode).toBe(200);
-      // What Login.tsx does after a successful sign-in.
       url = `${ORIGIN}${STRIPPED}/refresh/oidc/${uid}`;
       continue;
     }
 
     let response = await browser.request("GET", url);
-    // The provider's self-submitting form (it uses one to end its own session
-    // when the account changes): do what the browser's script would.
     if (response.statusCode === 200 && /document\.forms\[0\]\.submit/.test(response.body)) {
       const action = /<form method="post" action="([^"]+)"/.exec(response.body)![1]!;
       const fields = Object.fromEntries(
@@ -416,8 +359,6 @@ async function wardKeys(): Promise<ReturnType<typeof createLocalJWKSet>> {
   expect(jwks.statusCode).toBe(200);
   return createLocalJWKSet(jwks.json());
 }
-
-// ---------------------------------------------------------------------------
 
 describe("discovery and keys behind the stripped prefix", () => {
   it("advertises the configured issuer in every URL, whatever the request's own headers say", async () => {
@@ -484,14 +425,11 @@ describe("sign in with Ward: code + PKCE", () => {
 
     const { landed, askedForPassword, offered } = await runFlow(browser, started, "alice");
     expect(askedForPassword).toBe(true);
-    // Signed in during this sign-in: no chooser after typing the password.
     expect(offered).toBeUndefined();
     expect(`${landed.origin}${landed.pathname}`).toBe(REDIRECT_URI);
     expect(landed.searchParams.get("state")).toBe(started.state);
     expect(landed.searchParams.get("iss")).toBe(ISSUER);
 
-    // The login page signs in through the ordinary cookie path, scoped where
-    // it always was: the flow depends on no `Path=/` cookie.
     expect(browser.cookie("ward_refresh")?.path).toBe(`${STRIPPED}/refresh`);
     expect(browser.cookie("_session")?.path).toBe(`${STRIPPED}/oidc`);
 
@@ -538,8 +476,6 @@ describe("sign in with Ward: code + PKCE", () => {
     const browser = new Browser();
     await runFlow(browser, startSignIn(), "alice");
 
-    // Someone else signs in at Ward in the same browser, inside the provider
-    // session's lifetime. The provider's session still names alice.
     await browser.signIn("alice2");
     ageSessions();
     const started = startSignIn();
@@ -581,8 +517,6 @@ describe("sign in with Ward: code + PKCE", () => {
   it("asks again for prompt=login even with a live session", async () => {
     const browser = new Browser();
     await browser.signIn("alice");
-    // Signed in a minute ago: before the authorization began, which is what
-    // `prompt=login` refuses. (Its resolution is the provider's, one second.)
     ageSessions();
     const { askedForPassword } = await runFlow(browser, startSignIn({ prompt: "login" }), "alice");
     expect(askedForPassword).toBe(true);
@@ -593,8 +527,6 @@ describe("sign in with Ward: code + PKCE", () => {
     const started = startSignIn();
     const { landed } = await runFlow(browser, started, "alice");
 
-    // A new process in everything but name: a fresh app and provider over the
-    // same database file. The in-memory adapter would have lost the code here.
     await app.close();
     app = await mod.buildApp();
     await app.ready();
@@ -673,7 +605,6 @@ describe("sign in with Ward: code + PKCE", () => {
     expect(token.statusCode).toBe(401);
     expect(token.json()).toMatchObject({ error: "invalid_client" });
 
-    // And the other way round: spent at the token endpoint, refused by Ward's.
     const next = startSignIn();
     const second = await runFlow(browser, next, undefined, "continue");
     const fresh = await clientAssertion();
@@ -780,8 +711,6 @@ describe("access_denied", () => {
 
     const { landed } = await runFlow(browser, { ...started, url: `${interaction}/abort` });
     expect(landed.searchParams.get("error")).toBe("access_denied");
-    // The shared library compares this with the same constant to answer its app `cancelled`, so the words are
-    // spelled out here: a change to them is a change to every vendored copy (denials.ts).
     expect(landed.searchParams.get("error_description")).toBe("the person cancelled the sign-in");
     expect(landed.searchParams.get("error_description")).toBe(DENIAL_DESCRIPTIONS.cancelled);
   });
@@ -869,7 +798,6 @@ describe("a browser sending two ward_refresh values", () => {
       expect((await elsewhere.signIn("hugo")).statusCode).toBe(200);
       const browser = new Browser();
       expect((await browser.signIn("gwen")).statusCode).toBe(200);
-      // Both sessions predate the sign-in, so one cookie alone would get the chooser.
       ageSessions();
       browser.sendSecondCopy(
         "ward_refresh",
@@ -887,8 +815,6 @@ describe("a browser sending two ward_refresh values", () => {
       expect(client.json<{ account: string | null }>().account, step).toBeNull();
       expect(location(await browser.request("GET", `${interaction}/continue`)), step).toBe(form);
 
-      // Signing in at the form again changes nothing while two values are
-      // sent: the resume and Continue still finish nothing.
       expect((await browser.signIn("gwen")).statusCode).toBe(200);
       expect(location(await browser.request("GET", interaction)), step).toBe(form);
       expect(location(await browser.request("GET", `${interaction}/continue`)), step).toBe(form);
@@ -930,7 +856,6 @@ describe("RP-initiated logout", () => {
     expect(end.statusCode, end.body).toBe(200);
     expect(mod.resolve.hasLiveFamily(db, family, subject)).toBe(false);
 
-    // The page submits itself; do what the browser would.
     const xsrf = /name="xsrf" value="([^"]+)"/.exec(end.body)![1]!;
     const action = /action="([^"]+)"/.exec(end.body)![1]!;
     expect(action.startsWith(`${ISSUER}/`)).toBe(true);
@@ -949,8 +874,6 @@ describe("RP-initiated logout", () => {
     }>().id_token;
     const family = String(decodeJwt(idToken)["ward_sid"]);
 
-    // The usual case: the app signs out hours later, and the provider's
-    // ten-minute session cookie is long gone.
     browser.forget("_session");
     browser.forget("_session.sig");
 

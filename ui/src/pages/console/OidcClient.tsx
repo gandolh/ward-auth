@@ -1,24 +1,3 @@
-/**
- * One app as an OpenID Connect client: where Ward may send people back to, and
- * the public key the app proves itself with.
- *
- * ## Ward holds the public half only
- *
- * The app's server signs a short assertion with its private key every time it
- * exchanges a code; Ward checks it against the key pasted here. The operator
- * makes the pair with `npm run oidc-client-key --workspace=api -- <slug>`,
- * which prints the app's env line and the public JSON — and only the JSON
- * belongs here. A pasted private key is refused with its own message, because
- * the right response to it is a new key, not a quiet repair.
- *
- * ## Exact strings
- *
- * The provider compares a redirect URI as an exact string, so the dev server's
- * URI and the production one are two lines here, one per environment. Nothing
- * is normalised on the way in: a near-miss is refused at save, not discovered
- * as `invalid_redirect_uri` on somebody's first sign-in.
- */
-
 import { useState } from "react";
 
 import { consoleApi, type AppView } from "../../console-api.js";
@@ -33,7 +12,6 @@ function lines(value: string): string[] {
     .filter((line) => line !== "");
 }
 
-/** The `data-wc-focus` key of the save button, where focus returns after a save. */
 const SAVE_FOCUS = "oidc-client";
 
 function keysText(jwks: AppView["oidc"]["jwks"]): string {
@@ -48,7 +26,6 @@ export function OidcClientPanel({
 }: {
   app: AppView;
   reload: () => void;
-  /** Where focus goes once the reload after a save is on screen. */
   requestFocus: (key: string) => void;
 }): React.JSX.Element {
   const writer = useWriter();

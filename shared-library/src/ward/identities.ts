@@ -134,7 +134,6 @@ export interface WardIdentitiesOptions {
   now?: () => number;
 }
 
-/** The highest numeric suffix tried before falling back to a random one. */
 const MAX_NAME_SUFFIX = 99;
 
 /**
@@ -236,7 +235,6 @@ export function createWardIdentities(options: WardIdentitiesOptions): WardIdenti
       } catch (error) {
         if (error instanceof UsernameTakenError) continue;
         if (error instanceof WardSubjectTakenError) {
-          // Two first sign-ins for one subject raced; the other one won.
           const winner = await findUserBySubject(identity.subject);
           if (winner?.disabled === true) throw new UserDisabledError();
           if (winner !== undefined) return { user: winner, created: false };
@@ -269,8 +267,6 @@ export function createWardIdentities(options: WardIdentitiesOptions): WardIdenti
       }
       if (!user.hasPassword) throw new NoLocalPasswordError();
       await store.deleteWardLink(userId);
-      // A session that began with Ward is tied to the link: without it there
-      // is no subject to ask Ward about, and no revoke-everywhere.
       const endedSessions = await store.deleteUserWardSessions(userId);
       return { endedSessions };
     },
@@ -283,29 +279,8 @@ export function createWardIdentities(options: WardIdentitiesOptions): WardIdenti
   };
 }
 
-/** The name a Ward user gets when `preferred_username` cannot be used. */
 const FALLBACK_USERNAME = "ward-user";
 
-/**
- * Names to try for a new Ward user: `preferred_username` as Ward has it (or
- * as the app's `usernameFor` shaped it), then `name-2`, `name-3`, …, then a
- * random suffix, then `ward-user-<random>`. A name that fails the local policy
- * (Ward's rules are not this library's) falls back to `ward-user`. Every name
- * yielded passes the policy, so a strange `preferred_username` can cost a
- * person their preferred name, never their sign-in.
- *
- * ## `maxLength`, and why the hook is not run again on each candidate
- *
- * Every name yielded is at most `maxLength` UTF-16 units: the base is cut to
- * it, and a suffix takes its room from the base, so an app that stores 16
- * characters gets `alice.smith-wi-2`, not `alice.smith-with-2`. The
- * alternative, running `usernameFor` again on each suffixed name, fails for
- * the hook most apps write: one that cuts to a length cuts the suffix off
- * again, every `-2` folds back into the taken base, and the person ends up as
- * `ward-user-…`. A hook can't tell the base from the suffix; the library can.
- * The suffixes are `-`, digits and lowercase hex, which survive a hook that
- * lowercases, so they keep that shape too.
- */
 function* candidateUsernames(preferred: string, maxLength: number): Generator<string> {
   const seen = new Set<string>();
   for (const name of rawCandidates(preferred, maxLength)) {
@@ -324,7 +299,6 @@ function* rawCandidates(preferred: string, maxLength: number): Generator<string>
   for (let attempt = 0; attempt < 5; attempt += 1) {
     yield withSuffix(base, `-${generateUserId().slice(0, 8)}`, maxLength);
   }
-  // Whatever the base was, these always fit the policy.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     yield withSuffix(FALLBACK_USERNAME, `-${generateUserId().slice(0, 8)}`, maxLength);
   }
@@ -339,12 +313,6 @@ function validUsername(name: string): string | undefined {
   }
 }
 
-/**
- * `base` cut to leave room for `suffix` within `maxLength` UTF-16 units, then
- * the suffix. Cut by code point, never through a surrogate pair, and with any
- * trailing space dropped (a cut can land just after one, and `name -2` is not
- * the name with a suffix).
- */
 function withSuffix(base: string, suffix: string, maxLength: number): string {
   const room = maxLength - suffix.length;
   let kept = "";

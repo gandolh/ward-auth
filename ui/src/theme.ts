@@ -1,9 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-/** The theme the person picked. `system` follows the operating system, live. */
 export type Theme = "light" | "dark" | "system";
 
-/** What is on screen: `data-theme` on `<html>` is always one of these two. */
 export type AppliedTheme = "light" | "dark";
 
 export const THEME_KEY = "theme";
@@ -14,7 +12,6 @@ function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark" || value === "system";
 }
 
-/** The stored choice. Light on a first visit, and whenever storage is blocked. */
 export function readTheme(): Theme {
   try {
     const value = localStorage.getItem(THEME_KEY);
@@ -24,17 +21,11 @@ export function readTheme(): Theme {
   }
 }
 
-/** What a choice looks like right now: `system` is whatever the operating system asks for. */
 export function resolveTheme(theme: Theme): AppliedTheme {
   if (theme === "system") return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
   return theme;
 }
 
-/*
- * The theme is device state, not account state: Ward keeps no per-user display settings, so the choice lives in
- * localStorage and nothing is sent anywhere. The inline script in index.html sets `data-theme` before the first paint;
- * this module owns it from then on.
- */
 let current: Theme = typeof window === "undefined" ? "light" : readTheme();
 const listeners = new Set<() => void>();
 let media: MediaQueryList | undefined;
@@ -49,7 +40,6 @@ function followSystem(): void {
   paint();
 }
 
-/** Applies the stored choice and, for `system`, follows the operating system. Called once, from main.tsx. */
 export function startTheme(): void {
   current = readTheme();
   watch();
@@ -64,12 +54,10 @@ function watch(): void {
   media.addEventListener("change", followSystem);
 }
 
-/** The choice in force. */
 export function getTheme(): Theme {
   return current;
 }
 
-/** Applies a choice to `<html>`, keeps it on this device and tells every subscriber. */
 export function setTheme(theme: Theme): void {
   current = theme;
   try {
@@ -89,7 +77,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** The choice in force, re-rendering when it changes. */
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, getTheme, () => "light");
 }

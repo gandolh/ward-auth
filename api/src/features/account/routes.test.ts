@@ -5,23 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-/**
- * `/account` — the self-service surface, end to end over real logins.
- *
- * ## Registered alongside `authRoutes` and `sessionRoutes`
- *
- * The sessions under test are ones a real `POST /login` produced, and liveness
- * is checked by asking the real `/session` — so "the old session is dead and
- * the new one works" is asserted through the endpoint every app in the estate
- * actually uses, not through a fixture.
- *
- * ## Every import of `../config.js` and its dependents is dynamic
- *
- * `config.ts` validates the environment at import time and calls
- * `process.exit(1)` on anything missing; a static import would be hoisted above
- * the `process.env` assignments below and take the whole worker with it.
- */
-
 const ORIGIN = "https://ward.test";
 const PASSWORD = "correct-horse-battery";
 const NEW_PASSWORD = "a-brand-new-password";
@@ -47,7 +30,6 @@ let mod: {
   testSupport: typeof import("../../db/test-support.js");
 };
 
-/** One named cookie value out of a response's `Set-Cookie` headers. */
 function cookieValue(response: LightMyRequestResponse, name: string): string {
   const raw = response.headers["set-cookie"];
   const values = raw === undefined ? [] : Array.isArray(raw) ? raw : [String(raw)];
@@ -80,11 +62,6 @@ async function login(address = "203.0.113.9"): Promise<Session> {
   };
 }
 
-/**
- * Is this access token still a live session, according to `GET /session`?
- * Both routes read the cookie through `auth/access-session.ts`, so this asserts
- * exactly the liveness rule `/account` applies.
- */
 async function isLive(access: string): Promise<boolean> {
   const response = await app.inject({
     method: "GET",
@@ -105,7 +82,6 @@ function asAccount(access: string, init: InjectOptions): Promise<LightMyRequestR
   });
 }
 
-/** The `sid` claim, which is the family a session belongs to. */
 async function familyOf(access: string): Promise<string> {
   return (await mod.service.verifyWardAccessToken(access)).sid;
 }
@@ -164,8 +140,6 @@ beforeEach(async () => {
   mod.lockout.resetLockoutForTests();
   mod.superuser.resetConsoleSessionsForTests();
 
-  // A fresh account each test: the password changes in half of them, and the
-  // sessions in most.
   db.exec(`DELETE FROM audit_log; DELETE FROM refresh_tokens; DELETE FROM users`);
   subject = mod.users.createUser(db, {
     username: "alice",
@@ -174,10 +148,6 @@ beforeEach(async () => {
   }).subject;
   mod.users.markEmailVerified(db, subject, EMAIL);
 });
-
-// ---------------------------------------------------------------------------
-// GET /account
-// ---------------------------------------------------------------------------
 
 describe("GET /account", () => {
   it("returns exactly the five fields, and never the password hash", async () => {
@@ -199,11 +169,6 @@ describe("GET /account", () => {
     expect(response.body).not.toContain("password");
   });
 
-  /**
-   * The gap this closes: `/session` answers four fields behind a serialisation
-   * schema that makes a fifth impossible by accident, which left the UI unable
-   * to read a person's own email or verification state after a reload.
-   */
   it("says what /session deliberately will not", async () => {
     const session = await login();
     const introspection = await app.inject({
@@ -242,10 +207,6 @@ describe("GET /account", () => {
     }
   });
 
-  /**
-   * Ward expects one `ward_session` value; with two, the order cannot say
-   * which is Ward's.
-   */
   it("is signed out with two ward_session cookies, in either order, even when one is live", async () => {
     const stale = await login("203.0.113.30");
     mod.refreshTokens.revokeFamily(db, await familyOf(stale.access), "logout");
@@ -268,26 +229,18 @@ describe("GET /account", () => {
       expect(response.json()).toEqual({ error: "unauthorized" });
     }
 
-    // Alone, the live one still opens the account.
     expect((await asAccount(live.access, { method: "GET", url: "/account" })).statusCode).toBe(200);
   });
 
-  /**
-   * **A valid signature is not enough.** An access token stays verifiable for
-   * its full 15 minutes after the session behind it was revoked, so liveness is
-   * a second question and this route asks it.
-   */
   it("refuses a signature whose session was revoked", async () => {
     const session = await login();
     expect(await isLive(session.access)).toBe(true);
 
     mod.refreshTokens.revokeAllForSubject(db, subject, "admin");
 
-    // Still a perfectly good signature.
     await expect(mod.service.verifyWardAccessToken(session.access)).resolves.toMatchObject({
       sub: subject,
     });
-    // And still refused.
     expect((await asAccount(session.access, { method: "GET", url: "/account" })).statusCode).toBe(401);
   });
 
@@ -298,10 +251,6 @@ describe("GET /account", () => {
     expect((await asAccount(session.access, { method: "GET", url: "/account" })).statusCode).toBe(401);
   });
 });
-
-// ---------------------------------------------------------------------------
-// POST /account/password
-// ---------------------------------------------------------------------------
 
 describe("POST /account/password", () => {
   const change = (
@@ -333,12 +282,6 @@ describe("POST /account/password", () => {
     expect(fresh.statusCode).toBe(200);
   });
 
-  /**
-   * **The entire security property a self-service change has that the
-   * console's operator override deliberately does not.** Without it, an XSS or
-   * a borrowed laptop is an account takeover with no recovery channel behind it
-   * for an owner-issued account.
-   */
   it("refuses a wrong current password and changes nothing", async () => {
     const session = await login();
     const before = mod.users.findUserBySubject(db, subject)!.password_hash;
@@ -351,15 +294,9 @@ describe("POST /account/password", () => {
     expect(response.statusCode).toBe(401);
     expect(response.json()).toEqual({ error: "invalid_credentials" });
     expect(mod.users.findUserBySubject(db, subject)!.password_hash).toBe(before);
-    // The caller's session is untouched by a failed attempt.
     expect(await isLive(session.access)).toBe(true);
   });
 
-  /**
-   * **The rotation, which is the point of the endpoint.** A password change
-   * that left a thirty-day refresh token minting access tokens for whoever
-   * holds it has not achieved what it was performed for.
-   */
   it("rotates the session: every old family dies and the caller gets a live pair", async () => {
     const other = await login("203.0.113.10");
     const mine = await login("203.0.113.11");
@@ -368,17 +305,14 @@ describe("POST /account/password", () => {
     const response = await change(mine.access);
     expect(response.json().sessionsRevoked).toBe(2);
 
-    // Everything that was live before is dead, the caller's old token included.
     expect(await isLive(other.access)).toBe(false);
     expect(await isLive(mine.access)).toBe(false);
 
-    // And the response carried a fresh, live pair.
     const nextAccess = cookieValue(response, mod.cookie.ACCESS_COOKIE_NAME);
     const nextRefresh = cookieValue(response, mod.cookie.REFRESH_COOKIE_NAME);
     expect(await isLive(nextAccess)).toBe(true);
     expect(await familyOf(nextAccess)).not.toBe(await familyOf(mine.access));
 
-    // The new refresh token rotates, so the whole session really works.
     const rotated = await app.inject({
       method: "POST",
       url: "/refresh",
@@ -386,7 +320,6 @@ describe("POST /account/password", () => {
     });
     expect(rotated.statusCode).toBe(200);
 
-    // The old refresh token does not.
     const dead = await app.inject({
       method: "POST",
       url: "/refresh",
@@ -412,7 +345,6 @@ describe("POST /account/password", () => {
     expect(long.statusCode).toBe(400);
     expect(long.json()).toEqual({ error: "password_too_long" });
 
-    // Nothing changed on either path.
     expect(await isLive(session.access)).toBe(true);
   });
 
@@ -458,13 +390,6 @@ describe("POST /account/password", () => {
     expect(rows[0]!.actor_subject).toBe(subject);
   });
 
-  /**
-   * `LockoutSurface` is a closed union so a new credential surface adds a
-   * member rather than borrowing `"login"`. Borrowing it here would be worse
-   * than the bug review already caught between `/login` and `/console/login`:
-   * guessing a current password would spend the budget for the login form,
-   * which is how the person would recover.
-   */
   it("has its own lockout budget, and spending it leaves /login working", async () => {
     const session = await login("192.0.2.50");
 
@@ -489,10 +414,8 @@ describe("POST /account/password", () => {
     expect(typeof locked.json().retryAfterSeconds).toBe("number");
     expect(locked.headers["retry-after"]).toBe(String(locked.json().retryAfterSeconds));
 
-    // The password was not changed by the locked-out request.
     expect(await isLive(session.access)).toBe(true);
 
-    // And `/login` from the very same address is untouched.
     const stillWorks = await app.inject({
       method: "POST",
       url: "/login",
@@ -540,7 +463,6 @@ describe("POST /account/password", () => {
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
 
-    // Nothing changed.
     expect(await isLive(session.access)).toBe(true);
   });
 
@@ -579,20 +501,10 @@ describe("POST /account/password", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// POST /account/sessions/revoke-others
-// ---------------------------------------------------------------------------
-
 describe("POST /account/sessions/revoke-others", () => {
   const revokeOthers = (access: string, headers: Record<string, string> = {}): Promise<LightMyRequestResponse> =>
     asAccount(access, { method: "POST", url: "/account/sessions/revoke-others", headers });
 
-  /**
-   * **The requirement, and the whole reason the self-service page exists.**
-   * Owner-issued accounts have no verified email and therefore no recovery
-   * channel, so this is the only self-serve response to a suspected theft — and
-   * it is worthless if it signs the person out too.
-   */
   it("kills the other sessions and leaves the caller's own live", async () => {
     const thief = await login("203.0.113.20");
     const phone = await login("203.0.113.21");
@@ -609,11 +521,8 @@ describe("POST /account/sessions/revoke-others", () => {
 
     expect(await isLive(thief.access)).toBe(false);
     expect(await isLive(phone.access)).toBe(false);
-    // The caller's own session, still working.
     expect(await isLive(mine.access)).toBe(true);
 
-    // Including its refresh token, which is what keeps them signed in past 15
-    // minutes — the half a `sid`-only check would silently break.
     const rotated = await app.inject({
       method: "POST",
       url: "/refresh",
@@ -621,7 +530,6 @@ describe("POST /account/sessions/revoke-others", () => {
     });
     expect(rotated.statusCode).toBe(200);
 
-    // And the others' refresh tokens do not rotate.
     const dead = await app.inject({
       method: "POST",
       url: "/refresh",
@@ -630,14 +538,6 @@ describe("POST /account/sessions/revoke-others", () => {
     expect(dead.statusCode).toBe(401);
   });
 
-  /**
-   * **The family to spare comes from the access token's `sid`.**
-   *
-   * `ward_refresh` is scoped `Path=/ward-api/refresh` and is simply not sent to
-   * this path, so a route that read it would work in a harness and answer
-   * "nothing to spare" in a browser. This request carries only the access
-   * cookie, exactly as a browser would send it.
-   */
   it("works with no refresh cookie present at all", async () => {
     const other = await login("203.0.113.30");
     const mine = await login("203.0.113.31");
@@ -645,7 +545,6 @@ describe("POST /account/sessions/revoke-others", () => {
     const response = await app.inject({
       method: "POST",
       url: "/account/sessions/revoke-others",
-      // Only the access cookie. No `ward_refresh`.
       headers: { cookie: `${mod.cookie.ACCESS_COOKIE_NAME}=${mine.access}` },
     });
 
@@ -654,14 +553,12 @@ describe("POST /account/sessions/revoke-others", () => {
     expect(await isLive(mine.access)).toBe(true);
   });
 
-  /** "3 other sessions signed out" is reassuring; "done" is not. */
   it("returns 0 when there is nothing else signed in", async () => {
     const mine = await login();
     const response = await revokeOthers(mine.access);
 
     expect(response.json().revoked).toBe(0);
     expect(await isLive(mine.access)).toBe(true);
-    // A no-op writes no audit row.
     expect(mod.auditLog.listAudit(db, { action: "session.revoke_others" })).toEqual([]);
   });
 
@@ -699,11 +596,6 @@ describe("POST /account/sessions/revoke-others", () => {
     });
   });
 
-  /**
-   * `revoked_reason` distinguishes the person doing this themselves from an
-   * operator doing it to them, and an operator reading `refresh_tokens` needs
-   * that distinction.
-   */
   it("records the revocation as logout, not admin", async () => {
     const other = await login("203.0.113.60");
     const mine = await login("203.0.113.61");

@@ -1,12 +1,5 @@
 import type { SidebarsConfig } from '@docusaurus/plugin-content-docs'
 
-// Doc items are checked at build time: a sidebar entry for a page that does not
-// exist fails the build instead of rendering a dead link. Doc ids are paths
-// under docs/ without the extension (docs/wiki/status.md → 'wiki/status').
-//
-// The corpus pages are listed by hand because the sidebar is curated (labels,
-// grouping). scripts/sync-corpus.mjs publishes every corpus/wiki/*.md, so a new
-// wiki page builds even before it is listed here; add it to the right group.
 const sidebars: SidebarsConfig = {
   docs: [
     {

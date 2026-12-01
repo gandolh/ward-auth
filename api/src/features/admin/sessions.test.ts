@@ -11,15 +11,6 @@ import { findUserBySubject, setDisabled } from "../../db/users.js";
 import { freshDb, seedApps, seedUser } from "../../db/test-support.js";
 import { adminSessionsRoutes } from "./sessions.js";
 
-/**
- * `/console/accounts/:subject/sessions` — list, revoke one, revoke all.
- *
- * The three assertions worth reading are: `token_hash` never leaves the
- * database; a family id from the URL cannot revoke a session belonging to
- * somebody else; and revoking all of them leaves the account enabled, which is
- * the whole difference from the disable → re-enable dance the console used to need.
- */
-
 let db: Database.Database;
 let app: FastifyInstance;
 let cookie: string;
@@ -46,7 +37,6 @@ afterEach(async () => {
 const asConsole = (init: InjectOptions): Promise<LightMyRequestResponse> =>
   app.inject({ ...init, headers: { ...init.headers, cookie } });
 
-/** One sign-in: a fresh family with one live token. */
 function signIn(forSubject = subject): { token: string; familyId: string } {
   const issued = issueRefreshToken(db, forSubject);
   return { token: issued.token, familyId: issued.row.family_id };
@@ -65,7 +55,6 @@ it("answers 401 with no console session, on every route", async () => {
     expect(response.json()).toEqual({ error: "unauthorized" });
   }
 
-  // Nothing happened.
   expect(listLiveTokensForSubject(db, subject)).toHaveLength(1);
   expect(listAudit(db)).toHaveLength(0);
 });
@@ -77,7 +66,6 @@ it("takes no revoke-all from another origin, and revokes nothing", async () => {
   const response = await asConsole({
     method: "POST",
     url: `/console/accounts/${subject}/sessions/revoke`,
-    // A browser that says the request came from another origin.
     headers: {
       origin: "https://app.example.test",
       "sec-fetch-site": "same-site",
@@ -116,12 +104,6 @@ describe("GET .../sessions", () => {
       expect(Object.keys(session).sort()).toEqual(["expiresAt", "familyId", "issuedAt", "usedAt"]);
     }
 
-    /**
-     * **The credential never leaves the database.** Asserted against the raw
-     * body rather than against the mapper, and against the actual stored hash
-     * rather than against the word "hash", so a future change that spread a row
-     * would fail here.
-     */
     const stored = listLiveTokensForSubject(db, subject);
     for (const row of stored) {
       expect(response.body).not.toContain(row.token_hash);
@@ -130,12 +112,6 @@ describe("GET .../sessions", () => {
     expect(response.body).not.toContain("tokenHash");
   });
 
-  /**
-   * A rotation revokes the predecessor as it issues the successor, so a family
-   * stays one entry. Inside `REFRESH_RACE_GRACE_SECONDS` a raced refresh can
-   * leave two live rows in one family, and listing rows would show one device
-   * twice — an operator believing in a session that does not exist.
-   */
   it("collapses a rotated family to one entry, newest first", async () => {
     const first = signIn();
     const rotated = rotateRefreshToken(db, first.token);
@@ -149,8 +125,6 @@ describe("GET .../sessions", () => {
     const sessions = response.json().sessions as { familyId: string; issuedAt: string }[];
     expect(sessions).toHaveLength(1);
     expect(sessions[0]!.familyId).toBe(first.familyId);
-    // The current member's issuance, not the family's root — documented on
-    // `SessionView.issuedAt`.
     const live = listLiveTokensForSubject(db, subject);
     expect(sessions[0]!.issuedAt).toBe(live[0]!.issued_at);
   });
@@ -234,14 +208,6 @@ describe("DELETE .../sessions/:familyId", () => {
     });
   });
 
-  /**
-   * **The whole reason `:subject` is in the path at all.**
-   *
-   * The revoke itself is keyed on `family_id`, so the subject is redundant to
-   * the write. A console that revokes any family given any subject is a console
-   * whose URLs cannot be trusted in an audit row or a bug report — the row
-   * would name an account that had nothing to do with the session that ended.
-   */
   it("refuses a family belonging to another account, and revokes nothing", async () => {
     const other = seedUser(db, "someone-else");
     const theirs = signIn(other.subject);
@@ -252,8 +218,6 @@ describe("DELETE .../sessions/:familyId", () => {
     });
 
     expect(response.statusCode).toBe(404);
-    // Identical to a family that does not exist: saying "real, but not theirs"
-    // would confirm a guessed family id.
     expect(response.json()).toEqual({ error: "session_not_found" });
 
     expect(listLiveTokensForSubject(db, other.subject)).toHaveLength(1);
@@ -279,7 +243,6 @@ describe("DELETE .../sessions/:familyId", () => {
     expect(response.json()).toEqual({ error: "account_not_found" });
   });
 
-  /** A no-op writes no audit row — the admin routes' rule, and `changed` still tells. */
   it("is idempotent, and the repeat leaves no second audit row", async () => {
     const { familyId } = signIn();
     const url = `/console/accounts/${subject}/sessions/${familyId}`;
@@ -287,18 +250,12 @@ describe("DELETE .../sessions/:familyId", () => {
     expect((await asConsole({ method: "DELETE", url })).json().revoked).toBe(1);
     const repeat = await asConsole({ method: "DELETE", url });
 
-    // The family is no longer live, so it is no longer listed.
     expect(repeat.statusCode).toBe(404);
     expect(listAudit(db)).toHaveLength(1);
   });
 });
 
 describe("POST .../sessions/revoke", () => {
-  /**
-   * The point of the route. The console had to compose this out of disable →
-   * re-enable: two audit rows, a window where the account cannot sign in, and a
-   * failure between the calls leaving it disabled.
-   */
   it("ends every session and leaves the account enabled, with one audit row", async () => {
     signIn();
     signIn();
@@ -318,7 +275,6 @@ describe("POST .../sessions/revoke", () => {
     });
 
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
-    // No side effect: not disabled, and exactly one row rather than two.
     expect(findUserBySubject(db, subject)!.disabled_at).toBeNull();
 
     const rows = listAudit(db);
@@ -390,11 +346,6 @@ describe("POST .../sessions/revoke", () => {
   });
 });
 
-/**
- * The route's input is checked by its schema now, not by hand; a request that
- * fails it gets exactly the body the hand-written check sent, with no issue
- * list.
- */
 it("answers a malformed parameter with exactly the old 400 body", async () => {
   for (const init of [
     { method: "GET", url: `/console/accounts/${"s".repeat(65)}/sessions` },

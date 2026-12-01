@@ -2,10 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { stubWard } from "./fixtures";
 
-/*
- * The Light / Dark / System switch: light on a first visit even when the system is dark, each stored choice in force
- * before the page draws, the choice kept across a reload, and the console on its own dark surface under each.
- */
 const CONSOLE_GROUND = "rgb(24, 26, 28)";
 
 async function themeOf(page: Page): Promise<string | undefined> {

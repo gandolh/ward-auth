@@ -6,16 +6,6 @@ import type { FastifyInstance } from "fastify";
 import { SignJWT, importJWK, type JWK } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * `POST /session-status` through the real `buildApp()`, with `WARD_OIDC_ISSUER`
- * set: the route is mounted, reads the issuer from configuration, and answers
- * with the app's own client key. `session-status.test.ts` covers the answers;
- * this proves the wiring in `app.ts`. Every import of `config.js` is dynamic
- * so the environment below is in place first (see `integration/estate.test.ts`).
- *
- * `session-status-unmounted.test.ts` is the same wiring with the issuer unset.
- */
-
 const ORIGIN = "https://ward.test";
 const ISSUER = `${ORIGIN}/ward-api/oidc`;
 
@@ -141,7 +131,6 @@ describe("POST /session-status in the real app", () => {
         text: "Hello",
       },
     });
-    // Authenticated; alice has no verified address, so the mail is refused.
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ sent: false });
   });

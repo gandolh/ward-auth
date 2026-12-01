@@ -8,11 +8,6 @@ import {
   parseClient,
 } from "./oidc.js";
 
-/**
- * `?oidc=` carries an interaction id and nothing else, and the page builds the
- * destination from a constant. These pin that a value which could steer the
- * browser anywhere but Ward's own interaction route is not an id.
- */
 describe("oidcInteraction", () => {
   it("accepts a nanoid-shaped id", () => {
     expect(oidcInteraction("nVAL-ym1voHX184OIc1qmiwaE47gY3P7tPqJbwbtTVK")).toBe(
@@ -55,7 +50,6 @@ describe("parseClient", () => {
       name: "Atrium",
       account: "ana",
     });
-    // An older Ward, or anything but a name, offers no account.
     expect(parseClient({ clientId: "atrium", name: "Atrium" })?.account).toBeNull();
     expect(parseClient({ clientId: "atrium", name: "Atrium", account: 7 })?.account).toBeNull();
     expect(parseClient({ clientId: "atrium" })).toBeUndefined();

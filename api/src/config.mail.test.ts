@@ -6,14 +6,6 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * The mode-dependent half of the mail contract, exercised the only way it can
- * be: in a child process, because `config.ts` validates at import and exits.
- *
- * These assert the property the whole file holds — a misconfigured
- * Ward fails at boot **naming the variable** — for a rule zod cannot express
- * per-field, since "required because another field says so" is cross-field.
- */
 const HERE = resolve(fileURLToPath(import.meta.url), "..");
 const REPO_ROOT = resolve(HERE, "..", "..");
 const configPath = join(HERE, "config.ts");
@@ -81,7 +73,6 @@ describe("the mail transport is required, and each mode requires its own setting
       WARD_SMTP_HOST: "smtp.example.net",
     });
     expect(result.code).toBe(1);
-    // The whole point of the cross-field check: it says which ones are missing.
     expect(result.stderr).toContain("WARD_SMTP_PORT");
     expect(result.stderr).toContain("WARD_SMTP_USER");
     expect(result.stderr).toContain("WARD_SMTP_PASSWORD");

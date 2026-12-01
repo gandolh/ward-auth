@@ -1,40 +1,8 @@
-/*
- * Ward's docs wear Ward's design language.
- *
- * The tokens below are lifted from `ui/src/tokens.css`, which states the intent
- * these docs inherit: **"a door, not a lobby."** Near-monochrome limestone, one
- * accent used sparingly, generous vertical rhythm, structure drawn with RULES
- * rather than cards, and no webfont — the system stack is a deliberate call
- * there and is kept here so the docs and the login page render in the same type.
- *
- * Two conscious departures from the app, both because a docs site is read
- * rather than crossed:
- *
- *   • The accent appears more than once per screen. In the UI that rule protects
- *     a single call to action; here the accent is doing navigational work
- *     (active sidebar item, link, heading rule) and rationing it would make the
- *     page harder to scan, not calmer.
- *   • The console's dark palette is NOT adopted. `data-ward-surface="console"`
- *     exists so that reaching for break-glass looks different from signing in —
- *     a safety property, not a style. Borrowing it for documentation would spend
- *     that signal on prose, so no page here uses it.
- *
- * Light-only: `themeConfig.colorMode` in docusaurus.config.ts disables the
- * switch. The token block also covers [data-theme='dark'], so a crafted
- * `?docusaurus-data-theme=dark` cannot repaint the site.
- *
- * Ported from the Starlight theme (src/styles/theme.css) on 2026-10-19: the
- * --sl-* palette became Infima's --ifm-* tokens, and the selectors moved
- * (.sl-markdown-content → .markdown, .site-title → .navbar__title, Expressive
- * Code → .theme-code-block, Starlight asides → .alert--*).
- */
-
 :root,
 :root[data-theme='light'],
 :root[data-theme='dark'] {
   color-scheme: light only;
 
-  /* --- Ward's own tokens, verbatim ------------------------------------- */
   --ward-bg: #f2f1ec;
   --ward-surface: #fdfdfc;
   --ward-surface-sunken: #e7e6e0;
@@ -63,9 +31,6 @@
   --ward-shadow: 0 1px 2px rgb(26 28 26 / 6%), 0 1px 1px rgb(26 28 26 / 4%);
   --ward-focus: 0 0 0 3px rgb(53 71 60 / 30%);
 
-  /* --- Infima's palette, re-pointed at them ----------------------------- */
-  /* The accent ramp is the one lichen green, #35473c, darkened and lightened
-     by 10/15/30% lightness (Docusaurus's own ramp rule). */
   --ifm-color-primary: #35473c;
   --ifm-color-primary-dark: #304036;
   --ifm-color-primary-darker: #2d3c33;
@@ -74,8 +39,6 @@
   --ifm-color-primary-lighter: #3d5245;
   --ifm-color-primary-lightest: #455c4e;
 
-  /* The grey ramp is the limestone surfaces, so an Infima component that
-     reaches for an emphasis grey lands on the same paper the login page uses. */
   --ifm-color-emphasis-0: var(--ward-surface);
   --ifm-color-emphasis-100: #f2f1ec;
   --ifm-color-emphasis-200: #e7e6e0;
@@ -111,27 +74,20 @@
   --ifm-font-family-base: var(--ward-font);
   --ifm-font-family-monospace: var(--ward-font-mono);
 
-  /* Tables are ruled below rather than boxed and striped. */
   --ifm-table-border-width: 0;
   --ifm-table-stripe-background: transparent;
   --ifm-table-cell-padding: 0.5rem 0.75rem 0.5rem 0;
 }
 
-/* The site title, set in the same type as everything else — Ward has no
-   wordmark and inventing one for the docs would be inventing a brand the
-   service deliberately does not have. */
 .navbar__title {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-/* Starlight drew a hairline under the header; the shadow it replaces is off. */
 .navbar {
   border-bottom: 1px solid var(--ward-border);
 }
 
-/* "You are here". Not .menu__link--active: Infima puts that on the parent
-   category of the current page as well. */
 .menu__link--active:not([aria-current='page']) {
   background: none;
   color: var(--ifm-menu-color);
@@ -141,17 +97,12 @@
   font-weight: 600;
 }
 
-/* Prose links are underlined, as they were on the Starlight site. Only prose:
-   --ifm-link-decoration would underline the sidebar, the TOC and the navbar. */
 .markdown a:not(.hash-link) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
 
-/* --- Admonitions, mapped onto Ward's two state colours ------------------- */
-/* `danger` in Ward's system is for destructive confirmations, not for ordinary
-   errors, and that distinction is preserved: `caution` gets the notice ochre. */
 .alert--secondary,
 .alert--info {
   --ifm-alert-background-color: var(--ward-surface-sunken);
@@ -185,10 +136,6 @@
   box-shadow: none;
 }
 
-/* --- Structure is drawn with rules --------------------------------------- */
-/* The app's tokens.css calls this "the jamb": a threshold has an edge you
-   cross, and a rounded panel floating in the viewport is a lobby. Headings get
-   a rule above rather than a card around. */
 .markdown h2 {
   padding-top: 1.5rem;
   border-top: 2px solid var(--ward-border-strong);
@@ -199,8 +146,6 @@
   letter-spacing: -0.01em;
 }
 
-/* Tables: ruled, not boxed. Ward's HTTP surface and data model are both mostly
-   tables, so this is the single highest-traffic piece of styling on the site. */
 .markdown table {
   width: 100%;
   border-collapse: collapse;
@@ -232,8 +177,6 @@
   border-bottom: none;
 }
 
-/* Code: the sunken limestone, so a fenced block reads as recessed into the page
-   rather than as a floating card. */
 .markdown :not(pre) > code {
   border: 1px solid var(--ward-border);
   border-radius: 3px;
@@ -248,10 +191,6 @@
   box-shadow: none;
 }
 
-/* --- Diagram frames ------------------------------------------------------ */
-/* An archify artifact is a self-contained interactive HTML document, so it is
-   embedded in an iframe (see src/components/Diagram.tsx). The frame is ruled
-   like everything else and carries its caption below the rule, not floating. */
 .doc-diagram {
   margin: 1.75rem 0;
 }
@@ -277,9 +216,6 @@
   color: var(--ward-text-muted);
 }
 
-/* --- Key/value facts ----------------------------------------------------- */
-/* Used at the top of the reference pages. A definition list rather than a card
-   grid, for the same reason the rest of the page is ruled. */
 .ward-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -305,8 +241,6 @@
   font-size: 0.9em;
 }
 
-/* Never remove a focus ring; inherited verbatim from the app's tokens.css,
-   which calls itself a keyboard-first form surface. */
 :focus-visible {
   outline: none;
   box-shadow: var(--ward-focus);

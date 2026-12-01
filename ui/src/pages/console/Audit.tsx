@@ -1,38 +1,3 @@
-/**
- * The audit log.
- *
- * ## Why this screen matters more than it looks like it should
- *
- * The break-glass credential cannot be revoked or rotated without a redeploy.
- * That is a deliberate trade — it is the only thing that still works when the
- * database is empty or the last admin has been removed — and the price of it is
- * that this log is the *only* observability the credential has. If something
- * was granted that should not have been, this is where it is found.
- *
- * ## `session.refresh_raced` versus `session.reuse_detected`
- *
- * These are the same event on the wire and opposite in meaning, and presenting
- * them alike destroys the signal. A race is two of the estate's tabs waking
- * together and refreshing at once — expected on a one-origin estate where six
- * apps share one access cookie — and nothing was revoked. A reuse is a replayed
- * token with no live successor: the stolen-cookie alarm, and the family was
- * burned down.
- *
- * `audit-actions.ts` holds that classification and it is unit-tested, because
- * the whole value of this screen is that the routine one does not bury the
- * alarm. The alarm is the only red row in the log.
- *
- * ## Paging is keyset, not offset
- *
- * `GET /console/audit` grows at the head, so an offset-paged second page
- * shifts under the reader every time anything happens elsewhere in the
- * estate. `nextBeforeId` in the response is the cursor for the next older
- * page, `null` when the page just fetched was the last one. Changing a filter
- * resets to the first page; the "Older" control moves forward through
- * `nextBeforeId`, and "Newer" pops back through a small stack of the cursors
- * already visited.
- */
-
 import { useState } from "react";
 
 import { consoleApi, type AuditQuery, type AuditRowView } from "../../console-api.js";
@@ -42,7 +7,6 @@ import { useConsoleLoad } from "./session.js";
 import { Alert, Empty, TextField } from "./ui.js";
 import * as look from "./looks.js";
 
-/** The filter form's own state, all strings because that is what inputs hold. */
 interface Draft {
   actorKind: string;
   actorLabel: string;
@@ -73,7 +37,6 @@ function isTargetKind(value: string): value is TargetKind {
   return (TARGET_KINDS as readonly string[]).includes(value);
 }
 
-/** The filters, without a page cursor — that is layered on separately below. */
 function toFilters(draft: Draft): Omit<AuditQuery, "beforeId" | "limit"> {
   const query: Omit<AuditQuery, "beforeId" | "limit"> = {};
   if (draft.actorKind !== "" && isActorKind(draft.actorKind)) query.actorKind = draft.actorKind;
@@ -88,10 +51,6 @@ function toFilters(draft: Draft): Omit<AuditQuery, "beforeId" | "limit"> {
 export function AuditScreen(): React.JSX.Element {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [filters, setFilters] = useState<Omit<AuditQuery, "beforeId" | "limit">>({});
-  // Keyset pagination: a stack of cursors already visited. The first page has
-  // no cursor at all, which is `undefined` here rather than a sentinel number
-  // — `beforeId` genuinely starts at 1, so `0` or `-1` would be a real value
-  // wearing a costume.
   const [cursors, setCursors] = useState<(number | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
 
@@ -353,8 +312,6 @@ function AuditRow({ entry }: { entry: AuditRowView }): React.JSX.Element {
         {detail === "" ? null : <p className={look.detail}>{detail}</p>}
       </th>
       <td>
-        {/* An actor label is a username, `superuser`, or a job name — never a
-            link: the superuser has no account row to link to. */}
         <span className={look.id}>{entry.actorLabel}</span>
         {entry.actorSubject === null ? null : <span className={look.action}>{entry.actorSubject}</span>}
       </td>
@@ -366,8 +323,6 @@ function AuditRow({ entry }: { entry: AuditRowView }): React.JSX.Element {
         ) : grant === undefined ? (
           <span className={look.id}>{entry.targetId}</span>
         ) : (
-          // A grant target is three percent-encoded parts joined by `:`,
-          // because a role may itself contain a colon. Shown decoded.
           <span className={look.id}>
             {grant.subject} in {grant.appSlug} as {grant.role}
           </span>

@@ -1,13 +1,3 @@
-/**
- * The browser half, without React: a small client for the plugin's routes and
- * an observable session state the hooks subscribe to.
- *
- * Kept free of React so it can be tested in Node with a fake `fetch`, and so
- * the hooks stay thin enough to read at a glance. Nothing here imports the
- * server bundle: `ward-auth-react.js` must load in a browser. `core/paths.ts`
- * is framework-free, so the rule it holds is bundled in here too.
- */
-
 import { isLocalPath } from "../core/paths.js";
 
 /** The user the server reports. Mirrors the server's `AuthUser`. */
@@ -112,10 +102,6 @@ export interface AuthError {
 export type SessionState =
   | { status: "loading" }
   | { status: "signed_in"; user: SessionUser; session: SessionInfo; ward: WardStatus }
-  /**
-   * `reason` is set when a cookie was presented and a session check refused
-   * it — `ward_unavailable` and `ward_session_ended` among them.
-   */
   | { status: "signed_out"; reason?: string; ward: WardStatus }
   | { status: "error"; error: AuthError };
 
@@ -255,10 +241,6 @@ export function readWardResult(href: string): { result: WardResult; cleaned?: st
   return { result, cleaned: url.href };
 }
 
-/**
- * The bits of a browser this file touches, read off `globalThis` so the
- * module also loads in Node (tests) and its types need no DOM library.
- */
 interface BrowserGlobals {
   location: { href: string; assign(url: string): void };
   history: { state: unknown; replaceState(state: unknown, unused: string, url: string): void };
@@ -297,9 +279,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
   let loaded = false;
   let inflight: Promise<SessionState> | undefined;
 
-  // A Ward round trip ends with a redirect to one of the app's pages carrying
-  // the outcome in the query. Read it once, here, and take it out of the
-  // address bar so a reload or a shared link does not replay it.
   const location = options.location ?? browserLocation();
   let wardResult: WardResult = {};
   if (location !== undefined) {
@@ -324,17 +303,11 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
       : { status: "signed_out", reason: body.reason, ward };
   }
 
-  /** What signing out here leaves: signed out, and Ward still offered if it was. */
   function signedOut(): SessionState {
     const enabled = state.status === "signed_in" || state.status === "signed_out" ? state.ward.enabled : false;
     return { status: "signed_out", ward: { enabled, linked: false } };
   }
 
-  /**
-   * One request. `credentials: "same-origin"` so the cookie goes with it; a
-   * JSON body only when there is one, because Fastify refuses an empty body
-   * sent as `application/json`.
-   */
   async function request(method: "GET" | "POST", path: string, body?: unknown): Promise<Response | AuthError> {
     try {
       return await doFetch(`${basePath}${path}`, {
@@ -386,7 +359,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     return inflight;
   }
 
-  /** Ask the server for a Ward URL and send the browser there. */
   async function goToWard(path: string, body?: unknown): Promise<ActionResult> {
     const response = await request("POST", path, body);
     if (!(response instanceof Response)) return { ok: false, error: response };
@@ -400,7 +372,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     return { ok: true };
   }
 
-  /** A guarded action answered with no session body; refresh to pick up its effect. */
   async function act(
     path: string,
     body?: unknown,
@@ -415,7 +386,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     return { ok: true, response };
   }
 
-  /** A credential action that, on success, answers with the new session. */
   async function signIn(path: string, body: unknown): Promise<ActionResult> {
     const response = await request("POST", path, body);
     if (!(response instanceof Response)) return { ok: false, error: response };
@@ -449,7 +419,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
       if (!(response instanceof Response)) return { ok: false, error: response };
       if (!response.ok) {
         const error = await errorFrom(response);
-        // The session ended under us (expired, or ended elsewhere): say so.
         if (response.status === 401 && error.code === "unauthorized") setState(signedOut());
         return { ok: false, error };
       }
@@ -458,7 +427,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     async renameUser(username) {
       const result = await act("/username", { username });
       if (!result.ok) return result;
-      // The answer is the session under the new name: no second request.
       setState(stateFromBody((await result.response.json()) as SessionBody));
       return { ok: true };
     },
@@ -480,7 +448,6 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
         currentPassword === undefined ? { newPassword } : { newPassword, currentPassword },
       );
       if (!result.ok) return result;
-      // `hasPassword` is now true; ask so every `useSession` sees it.
       await refresh();
       return { ok: true };
     },

@@ -2,33 +2,9 @@ import type { InputHTMLAttributes, Ref } from "react";
 
 import { hint as hintLook, hintError } from "./looks.js";
 
-/* A sunken well, 44 px tall (48 on a phone), text at 16 px so a phone doesn't zoom into it. */
 const INPUT =
   "h-11 w-full rounded-ward border border-ward-border-strong bg-ward-surface-sunken px-3 text-base text-ward-text transition-[border-color] duration-120 ease-ward hover:enabled:border-ward-text-faint aria-invalid:border-ward-danger disabled:text-ward-text-faint max-sm:h-12";
 
-/**
- * A labelled text input, with the accessibility wiring done once.
- *
- * A login form is a keyboard-and-password-manager surface before it is
- * anything else, and every one of these is load-bearing rather than a nicety:
- *
- * - **A real `<label htmlFor>`.** Not a placeholder standing in for one, and
- *   not `aria-label`. It is what makes the label clickable, what a password
- *   manager reads to decide this is the username field, and what is left on
- *   screen once somebody has started typing.
- * - **`autoComplete` is required, not optional.** A password manager that
- *   cannot fill Ward's login page makes every app in the estate worse, because
- *   this is now the only place anybody types a password. The type is `string`
- *   with no default for exactly that reason: forgetting it has to be a
- *   compile error.
- * - **`aria-describedby` points at the hint and the error together**, in that
- *   order, so a screen reader reads the rule and then what went wrong rather
- *   than one or the other.
- * - **`aria-invalid` only when this field is what failed.** A wrong password
- *   is a form-level failure — the API will not say which half was wrong, and
- *   the UI must not guess — so `invalid` stays off for that and is used for
- *   "you left this empty" and "that is too short".
- */
 export function Field({
   id,
   label,
@@ -39,9 +15,7 @@ export function Field({
 }: {
   id: string;
   label: string;
-  /** A rule worth stating before somebody breaks it. */
   hint?: string;
-  /** This field's own problem. Form-level errors belong in a `Notice`. */
   error?: string;
   inputRef?: Ref<HTMLInputElement>;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className"> & {

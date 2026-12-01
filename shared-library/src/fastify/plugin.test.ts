@@ -8,11 +8,6 @@ import { LOCKOUT_MAX_FAILURES } from "../core/lockout.js";
 import { createSqliteStore, type SqliteHandle } from "../store/sqlite.js";
 import { requireRole, wardAuth, type WardAuthOptions } from "./plugin.js";
 
-/**
- * The plugin end to end, through Fastify's `inject`: real routes, the real
- * guard, a real SQLite store. Nothing is mocked.
- */
-
 const ORIGIN = "http://localhost:5173";
 const COOKIE = "demo_session";
 const COOKIE_PATH = "/demo/api";
@@ -66,7 +61,6 @@ async function build(
   return { app: instance, accounts, db };
 }
 
-/** The session cookie a response set, as `name=value`, or undefined. */
 function cookieFrom(response: LightMyRequestResponse): string | undefined {
   const header = response.headers["set-cookie"];
   const all = Array.isArray(header) ? header : header === undefined ? [] : [header];
@@ -92,7 +86,6 @@ describe("end to end", () => {
   it("seed, login, guarded route, password change ends other sessions, logout", async () => {
     const h = await build();
 
-    // Signed out: the guard refuses, and "who am I" answers null rather than an error.
     expect((await h.app.inject({ method: "GET", url: "/me" })).statusCode).toBe(401);
     expect((await h.app.inject({ method: "GET", url: "/auth/session" })).json()).toEqual({
       user: null,
@@ -100,7 +93,6 @@ describe("end to end", () => {
       ward: { enabled: false, linked: false },
     });
 
-    // Two sign-ins: this browser and a second device.
     const here = await login(h, "alice", "correct horse");
     expect(here.statusCode).toBe(200);
     expect(here.json()).toMatchObject({
@@ -110,7 +102,6 @@ describe("end to end", () => {
     const elsewhereCookie = cookieFrom(await login(h, "alice", "correct horse"))!;
     expect(hereCookie).not.toBe(elsewhereCookie);
 
-    // The guarded route sees the user; so does a route in a child plugin.
     const me = await h.app.inject({ method: "GET", url: "/me", headers: { cookie: hereCookie } });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ user: { username: "alice" } });
@@ -121,7 +112,6 @@ describe("end to end", () => {
     });
     expect(nested.statusCode).toBe(200);
 
-    // Change the password from here: the other device is signed out, this one stays.
     const change = await h.app.inject({
       method: "POST",
       url: "/auth/password",
@@ -136,7 +126,6 @@ describe("end to end", () => {
     expect((await login(h, "alice", "correct horse")).statusCode).toBe(401);
     expect((await login(h, "alice", "battery staple")).statusCode).toBe(200);
 
-    // Logout ends the session and clears the cookie at the same path.
     const out = await h.app.inject({
       method: "POST",
       url: "/auth/logout",
@@ -202,7 +191,6 @@ describe("the cookie", () => {
 });
 
 describe("a cookie sent more than once", () => {
-  /** Both values on one header, as a browser sends two copies of one name. */
   function both(first: string, second: string): string {
     return `${first}; ${second}`;
   }
@@ -223,10 +211,8 @@ describe("a cookie sent more than once", () => {
       expect(session.headers["set-cookie"]).toBeUndefined();
     }
 
-    // Both sessions are still live, each on its own.
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: alice } })).statusCode).toBe(200);
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: bob } })).statusCode).toBe(200);
-    // A cleared copy beside the value is not a second copy.
     expect(
       (await h.app.inject({ method: "GET", url: "/me", headers: { cookie: both(`${COOKIE}=`, alice) } })).statusCode,
     ).toBe(200);
@@ -327,7 +313,6 @@ describe("the validateSession hook", () => {
       ward: { enabled: false, linked: false },
     });
 
-    // Not ended: when the check passes again, the same cookie works.
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: alice } })).statusCode).toBe(200);
   });
 
@@ -345,7 +330,6 @@ describe("the validateSession hook", () => {
     expect(first.json()).toEqual({ error: "unauthorized", reason: "revoked" });
     expect(setCookieHeader(first)).toContain("Max-Age=0");
 
-    // The row is gone, so the validator is never consulted again for it.
     await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
     expect(calls).toBe(1);
   });
@@ -385,7 +369,6 @@ describe("login", () => {
 
   it("locks the forwarded address out on the sixth attempt, and only that address", async () => {
     const h = await build();
-    // inject's peer is 127.0.0.1, as behind Caddy: the LAST forwarded element counts.
     const attacker = { "x-forwarded-for": "1.2.3.4, 203.0.113.9" };
     for (let i = 0; i < LOCKOUT_MAX_FAILURES; i += 1) {
       expect((await login(h, "alice", "wrong horse", attacker)).statusCode).toBe(401);
@@ -396,11 +379,9 @@ describe("login", () => {
     expect(Number(locked.headers["retry-after"])).toBeGreaterThan(0);
     expect(locked.json()).toMatchObject({ error: "too_many_attempts" });
 
-    // Spoofing the first element changes nothing: the last is what counts.
     expect((await login(h, "alice", "correct horse", { "x-forwarded-for": "9.9.9.9, 203.0.113.9" })).statusCode).toBe(
       429,
     );
-    // A different address — and so the real alice — is untouched.
     expect((await login(h, "alice", "correct horse", { "x-forwarded-for": "198.51.100.4" })).statusCode).toBe(200);
   });
 
@@ -429,8 +410,6 @@ describe("login", () => {
     expect(statuses.filter((status) => status === 401)).toHaveLength(5);
     expect(statuses.filter((status) => status === 429)).toHaveLength(15);
 
-    // The five that were judged are now five recorded failures: the next
-    // attempt from that address, the right password included, is refused.
     expect((await login(h, "alice", "correct horse", from)).statusCode).toBe(429);
   });
 
@@ -438,8 +417,6 @@ describe("login", () => {
     const h = await build();
     const from = { "x-forwarded-for": "198.51.100.201" };
 
-    // A right password and a malformed body, each sent several times at once,
-    // leave the whole budget behind them.
     const settled = await Promise.all([
       ...Array.from({ length: 3 }, () => login(h, "alice", "correct horse", from)),
       ...Array.from({ length: 2 }, () =>
@@ -461,9 +438,7 @@ describe("login", () => {
       expect((await login(h, "alice", "wrong horse", from("2001:db8:1:2::a"))).statusCode).toBe(401);
     }
 
-    // Another address in the same /64 is the same client...
     expect((await login(h, "alice", "correct horse", from("2001:db8:1:2::b"))).statusCode).toBe(429);
-    // ...the neighbouring /64 is not.
     expect((await login(h, "alice", "correct horse", from("2001:db8:1:3::b"))).statusCode).toBe(200);
   });
 
@@ -476,12 +451,6 @@ describe("login", () => {
 });
 
 describe("trusted proxies (0.3.0)", () => {
-  /**
-   * Ward's lockout outage of 2026-10-13, which 0.2.0 inherited. In a container the peer is a Docker
-   * bridge address — Docker's proxy on the host, or a Caddy container — never
-   * loopback, so the forwarded address was ignored and every caller shared the
-   * proxy's one budget.
-   */
   const PROXY = "172.19.0.3";
 
   afterEach(() => {
@@ -506,10 +475,8 @@ describe("trusted proxies (0.3.0)", () => {
       const response = await viaProxy(h, `203.0.113.${caller}`, `user-${caller}`, "wrong");
       expect(response.statusCode, `caller ${caller}`).toBe(401);
     }
-    // The seventh caller, behind the same proxy, signs in.
     expect((await viaProxy(h, "203.0.113.7", "alice", "correct horse")).statusCode).toBe(200);
 
-    // One caller is still locked out on its own sixth attempt.
     for (let i = 0; i < LOCKOUT_MAX_FAILURES - 1; i += 1) {
       await viaProxy(h, "203.0.113.1", "alice", "wrong");
     }
@@ -520,8 +487,6 @@ describe("trusted proxies (0.3.0)", () => {
     vi.stubEnv("AUTH_TRUSTED_PROXIES", "172.16.0.0/12");
     const h = await build({ trustedProxies: [] });
 
-    // Loopback only: the bridge peer is untrusted, so everyone behind it is
-    // one caller — the 0.2.0 behaviour, kept when it is asked for.
     for (let caller = 1; caller <= LOCKOUT_MAX_FAILURES; caller += 1) {
       await viaProxy(h, `203.0.113.${caller}`, `user-${caller}`, "wrong");
     }
@@ -564,11 +529,9 @@ describe("trusted proxies (0.3.0)", () => {
       expect((await badLogin(`not-an-ip-${attempt}`, `user-${attempt}`)).statusCode).toBe(401);
     }
 
-    // A sixth name changes nothing: it is the proxy's own address that is spent.
     expect((await badLogin("not-an-ip-6", "user-6")).statusCode).toBe(429);
     expect((await badLogin("198.51.100.70, not-an-ip", "user-7")).statusCode).toBe(429);
 
-    // A real forwarded address behind the same proxy keeps its own budget.
     expect((await badLogin("198.51.100.70", "user-8")).statusCode).toBe(401);
   });
 });
@@ -588,7 +551,6 @@ describe("password change", () => {
     expect(short.statusCode).toBe(400);
     expect(short.json()).toEqual({ error: "password_too_short" });
 
-    // A wrong current password did not sign this session out.
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie } })).statusCode).toBe(200);
   });
 
@@ -628,7 +590,6 @@ describe("rename", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ user: { id, username: "Alicia" } });
 
-    // The same session, now under the new name; the old name no longer signs in.
     const me = await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
     expect(me.json()).toMatchObject({ user: { id, username: "Alicia" } });
     expect((await login(h, "alicia", "correct horse")).statusCode).toBe(200);
@@ -651,12 +612,10 @@ describe("rename", () => {
     expect(taken.json()).toEqual({ error: "username_taken" });
     expect((await rename("   ")).json()).toEqual({ error: "invalid_username" });
     expect((await rename(42)).json()).toEqual({ error: "invalid_request" });
-    // A new case of one's own name is not taken, and is not counted.
     expect((await rename("ALICE")).statusCode).toBe(200);
     expect(await h.accounts.findUserByUsername("bob")).toMatchObject({ username: "bob" });
 
     for (let i = 1; i < LOCKOUT_MAX_FAILURES; i++) await rename("bob");
-    // Five taken names from this address: the sixth attempt is refused, whatever it asks.
     expect((await rename("carol")).statusCode).toBe(429);
   });
 
@@ -675,7 +634,6 @@ describe("rename", () => {
         payload: { username },
       });
 
-    // A capital I for l, a zero for o, a Cyrillic а for a Latin a, and an M that lower-cases to rn.
     for (const [index, username] of ["AIice", "b0b", "аlice", "MODERN"].entries()) {
       const response = await rename(username, `198.51.100.${10 + index}`);
       expect(response.statusCode, JSON.stringify(username)).toBe(409);
@@ -703,8 +661,6 @@ describe("rename", () => {
   });
 
   it("counts renames still in flight: twenty taken names at once get five 409s and fifteen 429s", async () => {
-    // A store whose rename takes a moment, as a store over a network or a
-    // busy disk would: the twenty requests are then all running together.
     const db = new Database(":memory:");
     const store = createSqliteStore(db);
     const slow = {
@@ -807,7 +763,6 @@ describe("registration", () => {
     expect((await register("dave", "short")).json()).toEqual({ error: "password_too_short" });
     await register("erin");
     await register("frank");
-    // Five attempts spent from this address: the sixth is refused.
     expect((await register("grace")).statusCode).toBe(429);
   });
 
@@ -822,7 +777,6 @@ describe("registration", () => {
         payload: { username, password: "long enough" },
       });
 
-    // A capital I for l, a zero for o, a Cyrillic а for a Latin a, and an M that lower-cases to rn.
     for (const [index, username] of ["AIice", "b0b", "аlice", "MODERN"].entries()) {
       const response = await register(username, `198.51.100.${10 + index}`);
       expect(response.statusCode, JSON.stringify(username)).toBe(409);

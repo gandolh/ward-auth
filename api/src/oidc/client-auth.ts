@@ -5,30 +5,8 @@ import { getApp } from "../db/apps.js";
 import { claimReplayMarker, epochNow } from "./adapter.js";
 import { CLIENT_ASSERTION_ALGS, clientMetadataFor } from "./clients.js";
 
-/**
- * Verify an app's `private_key_jwt` client assertion **outside** the provider.
- *
- * The token endpoint does this itself, inside `oidc-provider`. Ward's own
- * endpoints that an app calls server-to-server —
- * `POST /session-status` and `POST /notify` — need the
- * same check without a Koa context, and this is it. It reads the same keys
- * (the `apps` row) and spends the same replay markers as the provider, so one
- * assertion is good for exactly one call anywhere at Ward.
- *
- * What an app sends: a compact JWS signed with its Ed25519 private key (`alg`
- * `EdDSA` or `Ed25519`, see `CLIENT_ASSERTION_ALGS`), header `kid` naming the key, and claims `iss` = `sub` = its `client_id`,
- * `aud` = the audience the endpoint names (the issuer, unless the endpoint says
- * otherwise), `exp` a short time ahead, and a fresh `jti`. That is exactly the
- * assertion `openid-client`'s `PrivateKeyJwt` builds.
- *
- * Every refusal comes back as a reason, never a throw, so a caller maps all of
- * them to one `401` and logs the reason; telling the caller which check failed
- * would only help someone probing.
- */
-
 export const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
-/** The provider's own clock tolerance (its default), so both checks agree. */
 export const CLIENT_ASSERTION_CLOCK_TOLERANCE_SECONDS = 15;
 
 export type ClientAuthRejection =
@@ -38,10 +16,6 @@ export type ClientAuthResult =
   { readonly ok: true; readonly clientId: string } | { readonly ok: false; readonly reason: ClientAuthRejection };
 
 export interface VerifyClientAssertionOptions {
-  /**
-   * What `aud` must contain. Pass the issuer (what `openid-client` puts there),
-   * and the endpoint's own external URL if apps may use that instead.
-   */
   audience: string | string[];
 }
 
@@ -53,8 +27,6 @@ export async function verifyClientAssertion(
   if (assertion === undefined || assertion.length === 0) return { ok: false, reason: "absent" };
   if (assertion.length > 8192) return { ok: false, reason: "malformed" };
 
-  // Unverified read of `iss`, only to choose whose keys to verify with. Nothing
-  // read here is trusted until `jwtVerify` below has checked the signature.
   let clientId: unknown;
   try {
     clientId = decodeJwt(assertion).iss;

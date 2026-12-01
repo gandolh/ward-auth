@@ -141,19 +141,6 @@ export const SQLITE_MIGRATIONS: readonly Migration[] = [
   },
 ];
 
-/**
- * Migration 5's step: give every existing user its username key. It changes
- * nothing else on the row, `updated_at` included: the user did not change.
- *
- * Users that share a key when this runs (an `alice` and a Cyrillic `аlice`)
- * all stay as they are, and each such group gets one warning, naming the
- * users' ids, on the boot that runs this. Whether they are
- * one person is the app owner's call; from then on no new user or rename can
- * take that key, so a group never grows. To list the groups later:
- *
- *     SELECT username_skeleton, group_concat(id, ' ')
- *       FROM auth_users GROUP BY username_skeleton HAVING count(*) > 1;
- */
 function fillUsernameSkeletons(db: SqliteHandle): void {
   const rows = db.prepare("SELECT id, username FROM auth_users ORDER BY created_at, id").all() as Array<{
     id: string;

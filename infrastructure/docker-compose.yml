@@ -1,12 +1,3 @@
-# Ward's compose file. The build context is the repo root (..) because the image
-# needs the root lockfile and every workspace manifest.
-#
-#   docker compose -f infrastructure/docker-compose.yml up -d ward-api
-#
-# `.env` in THIS directory is written by the deploy (vps-deploy's `server`
-# phase, 0600) and is read twice: compose interpolates ${...} below from it, and
-# the service declares it as env_file so the same values reach the process.
-# It is git-ignored — it carries the break-glass superuser password.
 services:
   ward-api:
     build:
@@ -24,9 +15,6 @@ services:
     env_file:
       - .env
     volumes:
-      # The credential database, the signing key and the mail spool. Bind-mounted
-      # from the host so containerizing migrated no data and "back up Ward" still
-      # means one path. Defaults to a local dir so a dev `compose up` works.
       - ${WARD_DATA_DIR:-../api/data}:/data
     restart: unless-stopped
     healthcheck:

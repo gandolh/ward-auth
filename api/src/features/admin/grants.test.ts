@@ -11,11 +11,6 @@ import { setDisabled } from "../../db/users.js";
 import { freshDb, seedApps, seedUser } from "../../db/test-support.js";
 import { adminGrantsRoutes } from "./grants.js";
 
-/**
- * `GET`/`POST`/`DELETE /console/grants` — the write side of the estate's
- * security boundary.
- */
-
 let db: Database.Database;
 let app: FastifyInstance;
 let cookie: string;
@@ -68,10 +63,6 @@ it("answers 401 with no console session, on every route", async () => {
 });
 
 describe("issuing grants", () => {
-  /**
-   * The acceptance criterion for grants. A grant carries a *set* of roles, so two
-   * roles in one app is not a special case to support — it is the shape.
-   */
   it("grants two roles in one app and both are visible", async () => {
     for (const role of ["user", "admin"]) {
       const response = await grant({ subject, appSlug: "prm", role });
@@ -85,11 +76,6 @@ describe("issuing grants", () => {
     expect(listed.json().grants.map((g: { role: string }) => g.role)).toEqual(["admin", "user"]);
   });
 
-  /**
-   * Idempotent, not an error. The console is a page an operator refreshes and
-   * double-clicks; a surface where the second click fails teaches them to
-   * distrust the first.
-   */
   it("granting a role someone already holds is a success and writes one audit row", async () => {
     const first = await grant({ subject, appSlug: "prm", role: "admin" });
     expect(first.statusCode).toBe(200);
@@ -98,11 +84,9 @@ describe("issuing grants", () => {
     const second = await grant({ subject, appSlug: "prm", role: "admin" });
     expect(second.statusCode).toBe(200);
     expect(second.json().created).toBe(false);
-    // The row it echoes is the original, not this attempt.
     expect(second.json().grant).toEqual(first.json().grant);
 
     expect(listRolesInApp(db, subject, "prm")).toEqual(["admin"]);
-    // The no-op changed no authority, so it is not an event.
     expect(listAudit(db, { action: "grant.create" })).toHaveLength(1);
   });
 
@@ -128,13 +112,6 @@ describe("issuing grants", () => {
     expect(listGrantsForSubject(db, subject)[0]!.granted_by).toBe(SUPERUSER_ACTOR);
   });
 
-  /**
-   * Role strings are opaque and unrestricted by decision, so one may contain the
-   * delimiter the audit log joins on. `grantTargetId` percent-encodes each
-   * component precisely so that `(s, "atrium", "a:b")` and `(s, "atrium:a", "b")`
-   * cannot encode identically — and `target_id` equality is how the console
-   * answers "everything that happened to this grant".
-   */
   it("stores an opaque role containing a colon without collapsing two triples", async () => {
     createApp(db, { slug: "atrium-a", name: "Atrium A" });
 
@@ -163,11 +140,6 @@ describe("issuing grants", () => {
     expect(listAudit(db)).toHaveLength(0);
   });
 
-  /**
-   * Disabling is a locked door, not a destroyed identity: grants survive it so a
-   * re-enable restores what was there. Editing them meanwhile must not require
-   * bringing the account back up first.
-   */
   it("grants a disabled account, which keeps its grants across the disable", async () => {
     setDisabled(db, subject, true);
     const response = await grant({ subject, appSlug: "prm", role: "admin" });
@@ -207,7 +179,6 @@ describe("revoking grants", () => {
     });
   });
 
-  /** Not an error, and not an event either. */
   it("revoking a grant nobody holds succeeds and writes no audit row", async () => {
     const response = await revoke({ subject, appSlug: "prm", role: "nobody-holds-this" });
 
@@ -223,7 +194,6 @@ describe("revoking grants", () => {
     expect(response.json().removed).toBe(2);
     expect(response.json().roles.sort()).toEqual(["admin", "user"]);
     expect(listRolesInApp(db, subject, "prm")).toEqual([]);
-    // Untouched — there is no wildcard here either.
     expect(listRolesInApp(db, subject, "atrium")).toEqual(["reader"]);
 
     const rows = listAudit(db);
@@ -243,12 +213,6 @@ describe("revoking grants", () => {
     expect(listAudit(db)).toHaveLength(0);
   });
 
-  /**
-   * No existence check, deliberately: "no such subject" and "holds no such
-   * grant" have the same answer — nothing to remove — and a 404 would be a
-   * slower way of saying `removed: 0` that also confirms whether a subject
-   * exists.
-   */
   it("answers 200 removed:0 for a subject that does not exist", async () => {
     const response = await revoke({ subject: "deadbeef", appSlug: "prm", role: "admin" });
     expect(response.statusCode).toBe(200);
@@ -296,11 +260,6 @@ describe("listing grants", () => {
   });
 });
 
-/**
- * The route's input is checked by its schema now, not by hand; a request that
- * fails it gets exactly the body the hand-written check sent, with no issue
- * list.
- */
 it("answers a malformed query or body with exactly the old 400 body", async () => {
   for (const init of [
     { method: "GET", url: "/console/grants" },

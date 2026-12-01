@@ -1,64 +1,3 @@
-/**
- * Failed-attempt lockout, keyed on the client address.
- *
- * Ported from Ward's `api/src/auth/lockout.ts`. The rules are Ward's and each
- * one was paid for by a finding there; the only structural change is that the
- * state lives in an **instance** (`createLockout()`) rather than in module
- * scope, so a test needs no reset function and two plugins in one process do
- * not share counters by accident.
- *
- * ## Keyed on the address, never on the username
- *
- * A username-keyed lockout hands any stranger a way to lock a real person out
- * of their own account, for free, by submitting wrong passwords for a name they
- * read off the page. The measure that was supposed to protect the account
- * becomes the attack. An address-keyed counter costs the attacker their own
- * connectivity instead, and the people using these apps are the owner plus a
- * few known people, so a shared address being throttled together is a cost
- * worth paying.
- *
- * ## The decision is on the address; the *forgiveness* is on the account
- *
- * The counter that trips a `429` is keyed on `(surface, address)` and nothing
- * else. But `clearFailures` may only forgive the failures **attributable to
- * the account that just authenticated**, which is why an entry carries a
- * per-account breakdown. Without that split one valid account buys unlimited
- * guessing: interleave four wrong guesses at somebody else with one correct
- * login as yourself and the address never reaches the limit. Ward measured
- * that at ~35 guesses a second before fixing it.
- *
- * ## Attempts still in flight count
- *
- * The budget is recorded failures **plus attempts still running**. A route
- * whose verdict waits on a password hash or a store call takes one of the
- * address's five slots at the gate (`reserveAttempt`) and holds it until the
- * attempt ends, so twenty requests sent at once from one address get five
- * verdicts and fifteen `429`s, not twenty verdicts.
- *
- * ## Per-surface budgets
- *
- * Login, registration, password change and rename hold **independent**
- * budgets. Spending the password-change budget (which needs a session first)
- * must never lock the same address out of login, which is how the person would
- * recover, and a registration flood must not stop existing users signing in.
- *
- * ## No artificial delay
- *
- * There is no `sleep` anywhere here or in the callers. Holding a connection
- * open per failed attempt **is** the denial of service the lockout exists to
- * prevent. Refuse immediately with a `429` and a `Retry-After`.
- *
- * ## In-memory, and it resets on restart
- *
- * A restart forgives every counter, which is fine: the window is 15 minutes
- * and a restart is not something an attacker can cause. Do not grow this into
- * a table without thinking — a write per failed login on an app's only
- * anonymous endpoint is a better amplification target than a bounded map.
- *
- * Its two imports, `node:net`'s `isIP` and `node:crypto`'s `createHash`, have
- * no side effects.
- */
-
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
@@ -233,41 +172,14 @@ interface Entry {
   byAccount: Map<string, number>;
 }
 
-/**
- * Each lockout's failure map, read by `lockoutStoredKeyLengthForTests` alone.
- * Weak, so a dropped lockout is collected as before.
- */
 const storedEntries = new WeakMap<Lockout, Map<string, Entry>>();
 
-/** Reserved breakdown key past `LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS`. */
 const OVERFLOW_ACCOUNT_KEY = "+";
 
-/**
- * The bucket key. NUL cannot appear in a surface or an address, so no address
- * can be crafted to land in another surface's bucket.
- */
 function bucketKey(target: LockoutTarget): string {
   return `${target.surface}\u0000${addressGroup(target.address)}`;
 }
 
-/**
- * The part of an address its budget belongs to: an IPv4 address whole, an
- * IPv6 address by its /64.
- *
- * One IPv6 host is routinely handed a whole /64 and picks its own address
- * inside it (privacy addresses rotate on their own), so keyed on all 128 bits
- * one machine could give every request a fresh address and never meet the
- * fifth failure. A /64 is the smallest subnet address autoconfiguration
- * works in, so a home or a server that has IPv6 at all holds at least one.
- * Every address in it shares one budget, in whatever spelling it arrives
- * (`2001:db8:1:2::a` and `2001:0db8:1:2:0:0:0:a` are one key).
- *
- * Only the counter is grouped. `lockoutKeyFor` still returns the full address,
- * which is what the trusted-peer check compares and what an app logs. An
- * IPv4-mapped address is the IPv4 address it carries, never the mapped
- * prefix's /64: grouped by that, every IPv4 client would share one budget. A
- * string that is not an address is its own key, unchanged.
- */
 function addressGroup(address: string): string {
   const bytes = addressBytes(address);
   if (bytes === undefined) return address;
@@ -278,21 +190,6 @@ function addressGroup(address: string): string {
   return `${formatBytes(bytes.slice(0, 8))}::/64`;
 }
 
-/**
- * The breakdown key. Named accounts are prefixed so a username — arbitrary
- * user input — can never collide with the reserved `"*"` (no account named)
- * and `"+"` (overflow) buckets.
- *
- * The name is stored as a digest, never as text: the first 128 bits of its
- * SHA-256, 22 base64url characters, so every named key is 24 characters.
- * A submitted username is capped before folding, and NFKC can lengthen it
- * eighteenfold (U+FDFA folds to 18 characters), so stored as text one failed
- * login could pin kilobytes per name. Cut to a fixed length instead, two long
- * names sharing their first characters would become one account, and a success
- * as one would forgive the failures aimed at the other; at 128 bits two names
- * never meet by accident. `recordFailure` and `clearFailures` both come here,
- * so the digest a failure is filed under is the one a success subtracts.
- */
 function accountKey(target: LockoutTarget): string {
   if (target.account === undefined) return "*";
   const digest = createHash("sha256").update(target.account).digest().subarray(0, 16);
@@ -300,25 +197,10 @@ function accountKey(target: LockoutTarget): string {
 }
 
 export function createLockout(options: LockoutOptions = {}): Lockout {
-  // Wrapped rather than captured, so a test's fake clock is seen.
   const now = options.now ?? (() => Date.now());
 
-  /**
-   * Insertion-ordered, which makes eviction an O(1) `next()` on the iterator
-   * rather than a scan for the oldest key.
-   */
   const entries = new Map<string, Entry>();
 
-  /**
-   * Attempts let through by `reserveAttempt` that have not ended yet, by the
-   * same key as `entries`.
-   *
-   * Kept apart from `entries` on purpose: a slot is not a failure, so it never
-   * slides a window, never takes a place under `LOCKOUT_MAX_ENTRIES`, and
-   * evicting or expiring a failure entry cannot lose one. A key is here only
-   * while a request holding it is running, so the map is never larger than the
-   * number of requests in flight.
-   */
   const inFlight = new Map<string, number>();
 
   function check(target: LockoutTarget): LockoutDecision {
@@ -334,13 +216,8 @@ export function createLockout(options: LockoutOptions = {}): Lockout {
     const failures = entry?.failures ?? 0;
     if (failures + (inFlight.get(key) ?? 0) < LOCKOUT_MAX_FAILURES) return { allowed: true };
 
-    // Refused only because of attempts still running: they end in tens of
-    // milliseconds, and if they fail the next request meets the full window
-    // anyway, so a second is the honest wait.
     if (entry === undefined || failures < LOCKOUT_MAX_FAILURES) return { allowed: false, retryAfterSeconds: 1 };
 
-    // `Math.max(1, ...)` because `Retry-After: 0` reads as "retry immediately",
-    // and a sub-second remainder floors to zero.
     const retryAfterSeconds = Math.max(1, Math.ceil((entry.expiresAt - at) / 1000));
     return { allowed: false, retryAfterSeconds };
   }
@@ -357,8 +234,6 @@ export function createLockout(options: LockoutOptions = {}): Lockout {
       account === undefined ? { surface, address } : { surface, address, account };
 
     let open = true;
-    // Gives the slot back, once. The bookkeeping lives here so `fail` and
-    // `succeed` cannot double-count it either.
     const end = (): boolean => {
       if (!open) return false;
       open = false;
@@ -372,8 +247,6 @@ export function createLockout(options: LockoutOptions = {}): Lockout {
       allowed: true,
       attempt: {
         fail: (account) => {
-          // Slot out, failure in, in one synchronous step: the budget the next
-          // check reads never dips in between.
           if (end()) recordFailure(withAccount(account));
         },
         succeed: (account) => {
@@ -396,10 +269,6 @@ export function createLockout(options: LockoutOptions = {}): Lockout {
       existing.failures += 1;
       existing.expiresAt = at + LOCKOUT_WINDOW_SECONDS * 1000;
 
-      // Re-inserted, not merely mutated. A `Map` keeps an existing key's
-      // original position and `makeRoom` evicts from the front, so without
-      // this the address failing *longest* would be the first counter a flood
-      // drops. Delete-then-set makes eviction order least recently failed.
       entries.delete(key);
       entries.set(key, existing);
       return;
@@ -430,12 +299,9 @@ export function createLockout(options: LockoutOptions = {}): Lockout {
     entry.byAccount.delete(account);
     entry.failures -= attributable;
 
-    // Zero means the breakdown is empty; drop it rather than leave a live
-    // zero-count entry occupying a slot under the cap.
     if (entry.failures <= 0) entries.delete(key);
   }
 
-  /** Evict until there is space for one more entry: expired first, then oldest. */
   function makeRoom(at: number): void {
     if (entries.size < LOCKOUT_MAX_ENTRIES) return;
 
@@ -477,7 +343,6 @@ function attribute(entry: Entry, account: string): void {
   }
 
   if (entry.byAccount.size >= LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS) {
-    // Past the cap the attribution is lost but the count is not.
     entry.byAccount.set(OVERFLOW_ACCOUNT_KEY, (entry.byAccount.get(OVERFLOW_ACCOUNT_KEY) ?? 0) + 1);
     return;
   }
@@ -485,11 +350,6 @@ function attribute(entry: Entry, account: string): void {
   entry.byAccount.set(account, 1);
 }
 
-/**
- * Epoch milliseconds of the last "no client address" and "ignored
- * X-Forwarded-For" warnings. Process-wide, because the misconfigurations they
- * report are too.
- */
 let lastAmbiguousWarnAt = 0;
 let lastIgnoredForwardedWarnAt = 0;
 
@@ -605,21 +465,10 @@ export function lockoutKeyFor(
     return peer;
   }
 
-  // Only an address is a client. The proxy appends the address it saw, so a
-  // last element that is anything else (a name, `unknown`, a port glued on)
-  // did not come from it, and keying on it would let whoever wrote it name the
-  // counter and the address an app logs. Such a request is keyed as if nothing
-  // was forwarded. Never an earlier element instead: those are the client's
-  // own.
   if (forwarded !== undefined && isIP(forwarded) !== 0) {
     return forwarded;
   }
 
-  // No usable address at all — a trusted caller with no forwarding header or
-  // one whose last element is not an address, a Unix socket, or a peer the
-  // runtime did not report. One shared bucket is the safe fallback: it
-  // throttles rather than letting the attempt through uncounted. Say so, once
-  // per interval.
   const bucket = peer ?? "unknown";
   warnAmbiguousAddress(options.warn, peer, bucket);
   return bucket;
@@ -671,7 +520,6 @@ function parseRange(source: string): TrustedProxyRange {
     prefix = Number(prefixText);
   }
 
-  // Stored the way peers are compared: an IPv4-mapped entry is an IPv4 range.
   const mapped = mappedIpv4(bytes);
   if (mapped !== undefined) {
     if (prefix < 96) refuse("is an IPv4-mapped range shorter than /96");
@@ -691,16 +539,11 @@ function parseRange(source: string): TrustedProxyRange {
   return { source, bytes, prefix };
 }
 
-/** Always trusted, listed or not: a loopback peer on the VPS is the proxy. */
 const LOOPBACK: TrustedProxies = parseTrustedProxies(["127.0.0.0/8", "::1"]);
 
 function isTrustedPeer(peer: string, trusted: TrustedProxies): boolean {
   const parsed = addressBytes(peer);
-  // A peer that is not an address at all (a runtime oddity) is trusted by
-  // nobody; it becomes its own bucket, which is the behaviour from before trusted proxies.
   if (parsed === undefined) return false;
-  // `normaliseAddress` already unwraps both mapped spellings; this keeps the
-  // check right for a peer that did not come through it.
   const bytes = mappedIpv4(parsed) ?? parsed;
   return LOOPBACK.some((range) => inRange(bytes, range)) || trusted.some((range) => inRange(bytes, range));
 }
@@ -718,17 +561,11 @@ function maskBytes(bytes: readonly number[], prefix: number): number[] {
   });
 }
 
-/**
- * 4 bytes for an IPv4 address, 16 for IPv6, `undefined` for anything else.
- * `isIP` decides what is an address, so leading zeros, short forms like `1.2.3`
- * and stray characters are refused by the same rules Node's sockets use.
- */
 function addressBytes(address: string): number[] | undefined {
   const family = isIP(address);
   if (family === 4) return address.split(".").map(Number);
   if (family !== 6 || address.includes("%")) return undefined;
 
-  // A dotted IPv4 tail (`::ffff:10.1.2.3`) becomes two hex groups first.
   let text = address;
   const tail = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
   if (tail !== null) {
@@ -748,7 +585,6 @@ function addressBytes(address: string): number[] | undefined {
   });
 }
 
-/** The IPv4 address inside an IPv4-mapped IPv6 one (`::ffff:a.b.c.d`). */
 function mappedIpv4(bytes: readonly number[]): number[] | undefined {
   if (bytes.length !== 16) return undefined;
   const isMapped = bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff;
@@ -801,16 +637,9 @@ function warnIgnoredForwarded(warn: LockoutKeyOptions["warn"], peer: string): vo
   );
 }
 
-/**
- * The last non-blank `X-Forwarded-For` element, normalised. Not yet known to
- * be an address: `lockoutKeyFor` checks that, so an untrusted peer that sent
- * any header at all is still warned about.
- */
 function lastForwardedElement(forwardedFor: string | string[] | undefined): string | undefined {
   if (forwardedFor === undefined) return undefined;
 
-  // Node collapses repeated headers into an array for most headers; joining and
-  // re-splitting handles both shapes with one code path.
   const flat = Array.isArray(forwardedFor) ? forwardedFor.join(",") : forwardedFor;
   const parts = flat
     .split(",")
@@ -820,34 +649,18 @@ function lastForwardedElement(forwardedFor: string | string[] | undefined): stri
   return parts.length > 0 ? parts[parts.length - 1] : undefined;
 }
 
-/**
- * Trim, lowercase, strip brackets and an IPv6 zone, and unwrap an IPv4-mapped
- * address in either spelling.
- *
- * `::ffff:127.0.0.1`, `::ffff:7f00:1` and `127.0.0.1` are the same address and
- * must not be three counters, or one client gets three budgets by choosing how
- * to write its address. The same normalisation is why an IPv4-mapped peer
- * matches an IPv4 trusted range. Anything else keeps its full text: an IPv6
- * address is grouped into its /64 only where the counter is keyed
- * (`addressGroup`), never here.
- */
 function normaliseAddress(address: string | undefined | null): string | undefined {
   if (address === undefined || address === null) return undefined;
 
   let value = address.trim().toLowerCase();
   if (value.length === 0) return undefined;
 
-  // `[::1]:1234` and `[::1]` — some proxies bracket IPv6 in X-Forwarded-For.
   const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(value);
   if (bracketed?.[1] !== undefined) value = bracketed[1];
 
-  // An IPv6 scope id (`fe80::1%eth0`) is not part of the address identity.
-  // Stripped before the mapped check, so a mapped address with a zone unwraps.
   const percent = value.indexOf("%");
   if (percent !== -1) value = value.slice(0, percent);
 
-  // Read as bytes, so the dotted (`::ffff:203.0.113.9`) and the hex
-  // (`::ffff:cb00:7109`) spellings unwrap alike.
   const bytes = addressBytes(value);
   const mapped = bytes === undefined ? undefined : mappedIpv4(bytes);
   if (mapped !== undefined) value = mapped.join(".");

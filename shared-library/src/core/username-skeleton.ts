@@ -1,13 +1,6 @@
 import { CONFUSABLES } from "./confusables.js";
 import { foldUsername } from "./identifiers.js";
 
-/**
- * What a username looks like, as a key: the rule that two names which read the
- * same can't belong to two accounts. Ward keys its own accounts the same way
- * (its `usernameSkeleton`), from the same Unicode table.
- */
-
-/** Each confusable character and the prototype it reads as, from `./confusables.ts`. */
 const PROTOTYPES: ReadonlyMap<string, string> = new Map(
   CONFUSABLES.split("\n").map((line): [string, string] => {
     const [from = "", to = ""] = line.split(";");
@@ -16,13 +9,6 @@ const PROTOTYPES: ReadonlyMap<string, string> = new Map(
   }),
 );
 
-/**
- * Characters that render as nothing, or as a blank, and so drop out of a
- * skeleton: Unicode's default-ignorable code points (a combining grapheme
- * joiner, a variation selector, the Hangul fillers), plus U+2800 BRAILLE
- * PATTERN BLANK, which renders as a blank and which Unicode lists as neither
- * ignorable nor confusable.
- */
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}⠀]/gu;
 
 /**
@@ -62,7 +48,6 @@ export function usernameSkeleton(username: string): string {
   return skeleton(foldUsername(skeleton(username)));
 }
 
-/** UTS #39's skeleton of `text`, with the invisible characters above dropped. */
 function skeleton(text: string): string {
   let mapped = "";
   for (const char of text.normalize("NFD").replace(INVISIBLE, "")) {

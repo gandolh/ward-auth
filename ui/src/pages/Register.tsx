@@ -11,56 +11,6 @@ import { useOpenApps } from "../lib/open-apps.js";
 import { deadlineIn, useCountdown } from "../lib/use-countdown.js";
 import { formatWait } from "../lib/wait.js";
 
-/**
- * `/register?app=<slug>` — signing up at one app.
- *
- * ## Registration is per-app, and the app is named
- *
- * Anyone may register; registering confers **that app's baseline role and
- * nothing else**, and reaching anything further needs a grant. So "sign up for
- * Ward" is not a thing that exists, and a form that did not say which app it
- * was for would be describing something the API cannot do. The slug comes from
- * `?app=`, and without it this page has nothing to offer and says so.
- *
- * The app's *display name* comes from `GET /ward-api/apps` when that app is
- * one of the open ones — `useOpenApps` fetches it, and `apps.name` is finally
- * readable without the superuser console. For anything that list cannot say
- * anything about — a closed app (the endpoint says nothing about those at
- * all, by design) or an unknown slug — the page shows the slug, which is more
- * use to somebody signing up than "Unknown app".
- *
- * ## Where "Sign in" goes
- *
- * To Ward's own sign-in, coming back to the account page. Apps no longer take
- * people back from Ward's login with `?next=` (that shared-cookie contract is
- * retired since 2026-10-13): a person signs in to an app from the app, which sends
- * them through Ward with OpenID Connect.
- *
- * ## `registration_closed` is a state, not an error — and now often known early
- *
- * It covers a closed app and an app that does not exist, identically, so the
- * endpoint is not also an app-discovery oracle. When the open-apps list has
- * loaded and this slug is not in it, the page says so **before** the form is
- * filled rather than waiting for a submit to find out; a submit answering
- * `403` regardless is kept as the fallback, because the two lists can
- * disagree for the length of one request. And **apps are not seeded**: a
- * fresh estate answers `registration_closed` to everything until somebody
- * creates an app in the console. That is correct behaviour that looks exactly
- * like a bug, so it is rendered as information — no red, no "error" — and the
- * form is withdrawn rather than left there to be resubmitted.
- *
- * ## `username_taken` is stated plainly, and it is the likely answer
- *
- * The API's own reasoning: the oracle cannot be closed, because the username
- * *is* the identifier and a duplicate has to be refused. Being vague costs
- * every real person the one thing they need to know, in the most likely
- * response this endpoint gives, and costs a prober nothing. What is withheld is
- * everything else — the answer is byte-identical whether the holder is
- * disabled, verified, owner-issued or the break-glass name — and there is
- * deliberately **no "email already registered"** error at all.
- */
-
-/** The three fields, in tab order — which is the order to focus the first gap in. */
 type FieldName = "username" | "email" | "password";
 const FIELD_ORDER: readonly FieldName[] = ["username", "email", "password"];
 
@@ -106,31 +56,17 @@ export function Register(): React.JSX.Element {
   const openApps = useOpenApps();
   const openEntry = Array.isArray(openApps) ? openApps.find((app) => app.slug === slug) : undefined;
   const name = openEntry?.name ?? slug;
-  // Only once the list has actually loaded — while it is `"loading"` this is
-  // `false` and the form renders as it always did, so a slow fetch cannot
-  // flash "closed" at somebody before it resolves.
   const knownClosed = Array.isArray(openApps) && slug !== "" && openEntry === undefined;
 
   const usernameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  // Kept for `onSubmit` below, which reads `.current` in an event handler —
-  // not during render, so not the thing being worked around here.
   const refs: Record<FieldName, React.RefObject<HTMLInputElement | null>> = {
     username: usernameRef,
     email: emailRef,
     password: passwordRef,
   };
 
-  // `Field`'s `inputRef` is an ordinary prop, not the JSX `ref` attribute
-  // React special-cases, so handing it a `RefObject` directly reads as a plain
-  // render-time use of a ref value to `react-hooks/refs` — the same object
-  // would still be read again on every future render. A memoized callback ref
-  // sidesteps that: writing `.current` only happens when React itself invokes
-  // the callback to attach or detach the DOM node, which is exactly the
-  // "outside of render" case the rule allows, and the stable identity from
-  // `useCallback` means React calls it once per mount rather than on every
-  // re-render.
   const setUsernameRef = useCallback((node: HTMLInputElement | null) => {
     usernameRef.current = node;
   }, []);
@@ -141,13 +77,6 @@ export function Register(): React.JSX.Element {
     passwordRef.current = node;
   }, []);
 
-  /**
-   * No `?app=`, so there is nothing to sign up for.
-   *
-   * Rendered as a wrong turn rather than as an error, because that is what it
-   * is: registration starts from the app, and somebody who typed
-   * `/register` by hand has arrived at a form with no subject.
-   */
   if (slug === "") {
     return (
       <Threshold
@@ -184,13 +113,6 @@ export function Register(): React.JSX.Element {
       >
         {created.verificationSent ? (
           <Notice tone="info">
-            {/*
-              Confirming does not gate anything, and saying so here is the
-              honest framing: it stops somebody sitting in their inbox waiting
-              for permission to use the app they just joined. It also matters
-              because the link expires in 24 hours and **there is no way to send
-              another one** — see `Verify`.
-            */}
             We've sent a confirmation link to {created.email}. Your account already works; the link only confirms the
             address, and it's good for 24 hours.
           </Notice>
@@ -233,21 +155,6 @@ export function Register(): React.JSX.Element {
     event.preventDefault();
     if (submitting || lockedOut) return;
 
-    /**
-     * The three fields, checked here for emptiness only.
-     *
-     * `noValidate` turns off the browser's bubbles, so without this an empty
-     * submit posts three empty strings and comes back `invalid_request` — a
-     * round trip, a lockout-budget spend, and a message about spacing rules
-     * that has nothing to do with what happened. Focus moves to the first
-     * empty field for the same reason it does on the login page: a keyboard or
-     * screen-reader user is otherwise told, from the submit button, that
-     * something they cannot see is wrong.
-     *
-     * Nothing else is checked client-side. The username's spacing rule and the
-     * address's format are the API's to judge, and a rule enforced in two
-     * places disagrees with itself eventually.
-     */
     const blank: Record<FieldName, boolean> = {
       username: username.trim() === "",
       email: email.trim() === "",
@@ -362,13 +269,6 @@ export function Register(): React.JSX.Element {
             label="Password"
             name="password"
             type="password"
-            /*
-             * `new-password`, not `current-password`. It is what makes a password
-             * manager offer to generate one and save it — and on this page that
-             * matters more than usual, because Ward has no password reset: a
-             * forgotten password on an owner-issued account has no recovery
-             * channel at all.
-             */
             autoComplete="new-password"
             required
             minLength={8}

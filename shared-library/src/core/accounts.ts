@@ -245,28 +245,17 @@ export function createAccounts(options: AccountsOptions): Accounts {
   async function verifyCredentials(username: string, password: string): Promise<AuthUser | undefined> {
     const user = await store.findUserByFoldedUsername(foldUsername(username));
 
-    // The unknown-username branch and the no-local-password branch both spend
-    // a hash. Without it this answers in under a millisecond for a name that
-    // does not exist and in ~50 ms for one that does: an account-enumeration
-    // oracle that needs no error message and leaves nothing in a log.
     const ok =
       user === undefined || user.passwordHash === null
         ? await spendDummyHash(password)
         : await verifyPassword(password, user.passwordHash);
 
-    // `user === undefined` is repeated rather than inferred from `ok`, so a
-    // future edit that makes the dummy path succeed cannot type-check its way
-    // into a sign-in. A disabled user is refused only here, after the hash
-    // ran: a right and a wrong password cost the same, and both answer as an
-    // unknown name does.
     if (user === undefined || !ok || user.disabledAt !== null) return undefined;
     return toAuthUser(user);
   }
 
   async function checkPassword(userId: string, password: string): Promise<boolean> {
     const user = await store.findUserById(userId);
-    // The same one cost on every path as `verifyCredentials`, and the same
-    // repeated `user === undefined` before a true can come out.
     const ok =
       user === undefined || user.passwordHash === null
         ? await spendDummyHash(password)
@@ -341,8 +330,6 @@ export function createAccounts(options: AccountsOptions): Accounts {
       return undefined;
     }
 
-    // A disabled user's sessions were ended by `disableUser`; one minted in a
-    // race with it is refused and removed here.
     const user = await store.findUserById(session.userId);
     if (user === undefined || user.disabledAt !== null) {
       await store.deleteSession(idHash);
@@ -356,7 +343,6 @@ export function createAccounts(options: AccountsOptions): Accounts {
     const ceiling = session.createdAt + SESSION_ABSOLUTE_SECONDS * 1000;
     const expiresAt = Math.min(at + SESSION_IDLE_SECONDS * 1000, ceiling);
     if (expiresAt <= session.expiresAt) {
-      // Already at the absolute ceiling: nothing to push out, nothing to write.
       return { user: toAuthUser(user), session, renewed: false };
     }
 
@@ -395,8 +381,6 @@ export function createAccounts(options: AccountsOptions): Accounts {
       if (user === undefined) return undefined;
       const disabledAt = user.disabledAt ?? now();
       if (user.disabledAt === null) await store.setDisabled(userId, disabledAt, now());
-      // Every time, not only the first: a session minted in a race with an
-      // earlier call ends here too.
       await store.deleteUserSessions(userId);
       return toAuthUser({ ...user, disabledAt });
     },

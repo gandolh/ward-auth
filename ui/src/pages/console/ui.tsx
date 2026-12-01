@@ -1,44 +1,18 @@
-/**
- * The console's small component vocabulary.
- *
- * Nothing here is a design flourish; each piece exists because one
- * accessibility or honesty rule has to hold on every screen and holding it by
- * hand in a dozen places means holding it in eleven.
- *
- * - **A field is a real `<label for>` plus an input**, with its hint and its
- *   error joined by `aria-describedby`. There is no placeholder-as-label
- *   anywhere in the console.
- * - **An error banner takes focus.** This is a keyboard surface for one
- *   operator under pressure; a message that appears below the fold, silently, is
- *   a message that was not delivered.
- * - **A destructive confirmation names what will happen**, in the same words as
- *   the result, and is a Base UI alert dialog, so the focus trap, Escape and the
- *   inert page behind it are a maintained library's problem rather than ours.
- * - **Every write announces its outcome** into a polite live region, including
- *   the outcome "nothing changed".
- */
-
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import * as look from "./looks.js";
-
-/* ---------------------------------------------------------------------------
- * Fields
- * ------------------------------------------------------------------------ */
 
 export interface TextFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "password";
-  /** Set it deliberately on every credential field. `off` is a choice too. */
   autoComplete?: string;
   hint?: ReactNode;
   error?: string;
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
-  /** Renders the input in mono: the value is an identifier Ward stores verbatim. */
   opaque?: boolean;
   name?: string;
   list?: string;
@@ -46,7 +20,6 @@ export interface TextFieldProps {
   spellCheck?: boolean;
 }
 
-/** A labelled text or password input with its hint and error wired up. */
 export function TextField({
   label,
   value,
@@ -111,30 +84,13 @@ export function TextField({
   );
 }
 
-/* ---------------------------------------------------------------------------
- * Messages
- * ------------------------------------------------------------------------ */
-
 export interface AlertProps {
   tone: "error" | "notice" | "done";
   title?: string;
   children: ReactNode;
-  /**
-   * Move focus here when it appears. Set it for the error that follows a
-   * submit; leave it off for a standing notice, which would steal focus from
-   * the form on every render.
-   */
   takeFocus?: boolean;
 }
 
-/**
- * A message about what just happened, or about what a screen cannot do.
- *
- * `role="alert"` on the failure tones so a screen reader interrupts, `status`
- * for a success — an assistive technology should not be made to interrupt for
- * good news. `tabIndex={-1}` makes the element focusable so `takeFocus` can put
- * the operator on the text rather than leaving them below it.
- */
 export function Alert({ tone, title, children, takeFocus }: AlertProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -150,15 +106,6 @@ export function Alert({ tone, title, children, takeFocus }: AlertProps): React.J
   );
 }
 
-/**
- * A polite live region plus the setter that fills it.
- *
- * Every mutation the console performs ends with a sentence here, including the
- * ones where the answer is that nothing changed. The API reports a no-op
- * honestly (`created:false`, `removed:0`, `changed:false`) and writes no audit
- * row for it, so the console says "already so" rather than dressing it as a
- * success the log will not corroborate.
- */
 export function useAnnounce(): {
   announce: (message: string) => void;
   region: React.JSX.Element;
@@ -179,10 +126,6 @@ export function useAnnounce(): {
   };
 }
 
-/* ---------------------------------------------------------------------------
- * Layout pieces
- * ------------------------------------------------------------------------ */
-
 export function Panel({
   title,
   note,
@@ -193,11 +136,6 @@ export function Panel({
   title: string;
   note?: ReactNode;
   tone?: "danger" | "notice";
-  /**
-   * Makes the heading a place focus can be sent after a write
-   * (`focus-after-write.ts`): it gets this `data-wc-focus` key and
-   * `tabIndex={-1}`, so a script can focus it and Tab still skips it.
-   */
   focusKey?: string;
   children?: ReactNode;
 }): React.JSX.Element {
@@ -216,14 +154,6 @@ export function Panel({
   );
 }
 
-/**
- * An empty state.
- *
- * A heading and a sentence, never a grey dash. The console's most consequential
- * empty state is an account with no grants — which is the *default* for every
- * account Ward creates, and is easy to mistake for a page that failed to load.
- * Saying so in words is the fix.
- */
 export function Empty({ title, children }: { title: string; children: ReactNode }): React.JSX.Element {
   return (
     <div className={look.empty}>
@@ -233,36 +163,14 @@ export function Empty({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-/** An opaque value Ward stores verbatim: a subject, a slug, a role, an id. */
 export function Id({ children }: { children: ReactNode }): React.JSX.Element {
   return <span className={look.id}>{children}</span>;
 }
 
-/* ---------------------------------------------------------------------------
- * Loading
- * ------------------------------------------------------------------------ */
-
 export type Loadable<T> =
-  | { state: "loading" }
-  | { state: "ready"; data: T }
-  /** `code` is Ward's error code where there was one, else `"unknown"`. */
-  | { state: "failed"; message: string; code: string };
+  { state: "loading" } | { state: "ready"; data: T } | { state: "failed"; message: string; code: string };
 
-/**
- * Load something once per key, and reload it on demand.
- *
- * Deliberately not a cache. Every value on this surface is authority as it
- * stands right now, and a console that shows a stale grant is a console that
- * tells an operator someone's access was removed when it was not. `reload` is
- * called after every mutation for the same reason.
- *
- * A `401` is not handled here: it is handed to `onUnauthorized`, which drops the
- * whole console back to the login screen. A dead session is not a per-screen
- * error, and letting each screen render its own "unauthorized" message would
- * leave an operator clicking around a console that can no longer do anything.
- */
 export function useLoadable<T>(
-  /** Everything the load depends on, as one string. Change it to reload. */
   key: string,
   load: () => Promise<T>,
   onUnauthorized: () => void,
@@ -270,13 +178,6 @@ export function useLoadable<T>(
   const [result, setResult] = useState<Loadable<T>>({ state: "loading" });
   const [nonce, setNonce] = useState(0);
 
-  // `load` and `onUnauthorized` are ordinary closures a caller may recreate on
-  // every render — deliberately not in the effect's own dependency array
-  // below, because only `key` and `nonce` are meant to trigger a reload (see
-  // the doc comment above). So the effect still needs the *latest* versions
-  // of each without depending on them, which is what a ref is for; the write
-  // just has to happen in an effect rather than during render, so it runs
-  // after every commit instead of during it.
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -286,13 +187,6 @@ export function useLoadable<T>(
     unauthorizedRef.current = onUnauthorized;
   });
 
-  // `key`/`nonce` changing means a reload started, and the screen should show
-  // "loading" immediately rather than the previous result sitting there until
-  // the effect below gets around to it — which is what a synchronous
-  // `setState` in the effect's body would do, one render late and after a
-  // paint. Comparing against the previous request and setting state
-  // conditionally, during render, is React's own sanctioned shape for
-  // resetting state when a dependency changes.
   const requestId = `${key}:${String(nonce)}`;
   const [loadedFor, setLoadedFor] = useState(requestId);
   if (loadedFor !== requestId) {
@@ -328,12 +222,10 @@ export function useLoadable<T>(
   };
 }
 
-/** True for a `ConsoleApiError` carrying a 401, without importing the class. */
 export function isUnauthorized(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 401;
 }
 
-/** A `ConsoleApiError`'s `code`, without importing the class. */
 export function codeFor(error: unknown): string {
   if (typeof error === "object" && error !== null) {
     const code: unknown = (error as { code?: unknown }).code;
@@ -342,7 +234,6 @@ export function codeFor(error: unknown): string {
   return "unknown";
 }
 
-/** A sentence for any thrown value. Never renders a stack or a raw object. */
 export function messageFor(error: unknown): string {
   if (error instanceof Error && error.message !== "") return error.message;
   return "Something failed and Ward gave no reason. Check the service log.";

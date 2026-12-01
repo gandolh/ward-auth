@@ -2,20 +2,6 @@ import type Database from "better-sqlite3";
 
 import { prepareOnce } from "../db/prepared.js";
 
-/**
- * `oidc_authorizations` — which Ward session an OIDC authorization rode on.
- *
- * The provider's own records know an account id and a grant. They do not know
- * Ward's refresh family, and the ID token has to carry it as `ward_sid`: it is
- * the id an app later asks Ward about, and the reason a Ward sign-out
- * ends the app session within 30 seconds (decisions-oidc.md). The interaction
- * writes one row here per authorization, keyed by the grant it creates, and
- * `findAccount` reads it back when the code is exchanged.
- *
- * A row lives as long as the provider grant it names, and the same sweep
- * removes both.
- */
-
 export interface OidcAuthorizationRow {
   grant_id: string;
   client_id: string;

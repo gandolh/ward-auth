@@ -11,49 +11,15 @@ import { sqliteAdapterFactory } from "./adapter.js";
 import { CLIENT_ALG, CLIENT_ASSERTION_ALGS } from "./clients.js";
 import { interactionUrl, type OidcLayout } from "./layout.js";
 
-/**
- * The `oidc-provider` instance, configured down to the one flow Ward offers:
- * the authorization code grant with PKCE (`S256`), confidential clients
- * authenticating with `private_key_jwt`, ID tokens signed `EdDSA` with Ward's
- * existing key. No implicit flow, no password grant, no dynamic registration,
- * no refresh tokens, and nothing optional the estate does not use.
- *
- * ## Lifetimes, and what the provider's own session still does
- *
- * Settled 2026-10-13 in decisions-oidc.md. The interaction runs on **every**
- * authorization (the `ward_session` check below), and it asks Ward's refresh
- * family, never the provider's session. So the provider session no longer
- * answers "is this person signed in". It carries exactly one hand-off: the
- * account the interaction settled, from the interaction to the resumed
- * authorization, and from there to the code exchange, because codes expire
- * with the session that issued them. It lives as long as one interaction may
- * (ten minutes) and no longer: a session shorter than that can expire under an
- * interaction that began while it was alive, and the provider then refuses to
- * finish that interaction at all.
- */
-
-/** Codes are exchanged by the app's server straight after the redirect. */
 export const AUTHORIZATION_CODE_TTL_SECONDS = 60;
-/** From "Sign in with Ward" to the password typed: ten minutes is generous. */
 export const INTERACTION_TTL_SECONDS = 10 * 60;
-/** The hand-off described above; never longer than one interaction. */
 export const SESSION_TTL_SECONDS = INTERACTION_TTL_SECONDS;
-/** Outlives the code by a margin; read again only at the exchange. */
 export const GRANT_TTL_SECONDS = 10 * 60;
-/** Nothing at Ward accepts the access token (userinfo is off); kept short. */
 export const ACCESS_TOKEN_TTL_SECONDS = 5 * 60;
-/** Read once, by the app, at sign-in. Also the logout hint, which ignores expiry. */
 export const ID_TOKEN_TTL_SECONDS = 5 * 60;
 
-/** The claims an ID token carries, all under the `openid` scope. Never email. */
 export const ID_TOKEN_CLAIMS = ["sub", "preferred_username", "ward_sid", "ward_role"] as const;
 
-/**
- * Ward's private key as the provider's signing JWK. The private half has to
- * reach the provider to sign; `kid`, `alg` and `use` are copied from the public
- * key Ward already publishes at `/.well-known/jwks.json`, so the two JWKS
- * documents name the same key the same way.
- */
 function signingJwk(key: WardSigningKey): Record<string, unknown> {
   const exported = key.privateKey.export({ format: "jwk" }) as Record<string, unknown>;
   return {
@@ -67,16 +33,6 @@ function signingJwk(key: WardSigningKey): Record<string, unknown> {
   };
 }
 
-/**
- * Cookie-signing keys, derived from the signing key rather than configured.
- *
- * The provider signs its cookies with HMAC keys and refuses to run safely
- * without some. A new environment variable would be one more secret to
- * generate, back up and keep out of repos; HKDF over the signing key gives a
- * key that is exactly as secret as one Ward already guards, and is independent
- * of it for any other purpose. During a key rotation the previous key's
- * derivation is kept second, so a flow begun before the switch still verifies.
- */
 function cookieKeys(keySet: WardKeySet): string[] {
   const derive = (key: KeyObject): string =>
     Buffer.from(
@@ -93,7 +49,6 @@ function cookieKeys(keySet: WardKeySet): string[] {
   return keys;
 }
 
-/** A bare page in Ward's register: the shared shell, with the document title suffixed "· Ward". */
 export function plainPage(title: string, body: string): string {
   return pageShell({ title, documentTitle: `${title} · Ward`, body });
 }
@@ -105,13 +60,6 @@ export interface WardProviderOptions {
 }
 
 export function createWardProvider({ db, layout, keySet }: WardProviderOptions): Provider {
-  /**
-   * The login prompt's first check, and the reason the interaction runs every
-   * time. It asks for the interaction unless this very request is the resume
-   * of one that just finished (`result.login` set). A live provider session is
-   * therefore never enough on its own; only the interaction, which reads
-   * Ward's refresh cookie, can let an authorization through.
-   */
   const policy = interactionPolicy.base();
   const login = policy.get("login");
   if (login === undefined) throw new Error("oidc-provider's base interaction policy has no login prompt");
@@ -136,7 +84,6 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
     findAccount: wardFindAccount(db),
     jwks: { keys },
 
-    // Every client comes from the `apps` table through the adapter.
     clients: [],
     clientDefaults: {
       grant_types: ["authorization_code"],
@@ -153,9 +100,6 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
       idTokenSigningAlgValues: [CLIENT_ALG],
     },
 
-    // The scope-to-claims map. Every claim rides on `openid`, and with
-    // `conformIdTokenClaims` off they land in the ID token itself, which is the
-    // only token an app reads. `email` is absent and therefore unreachable.
     claims: {
       openid: [...ID_TOKEN_CLAIMS],
       sid: null,
@@ -167,8 +111,6 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
 
     cookies: {
       keys: cookieKeys(keySet),
-      // The provider's session cookie is scoped to the issuer's path, never
-      // `/`: it has no business reaching the apps that share this origin.
       long: { httpOnly: true, sameSite: "lax", path: layout.issuerPath },
       short: { httpOnly: true, sameSite: "lax" },
     },
@@ -191,9 +133,6 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
       devInteractions: { enabled: false },
       rpInitiatedLogout: {
         enabled: true,
-        // The app asked for "sign out of Ward too" by sending the person here,
-        // so there is no second question: the form submits itself, the way the
-        // provider already does when it holds no session.
         logoutSource: async (ctx, form) => {
           ctx.body = plainPage(
             "Signing you out of Ward",
@@ -230,22 +169,8 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
 
   const provider = new Provider(layout.issuer, configuration);
 
-  // The URL the provider builds from a request comes from its Host and
-  // protocol; `routes.ts` overwrites the forwarded pair with the issuer's on
-  // every request, and this is what makes the provider read them.
   provider.proxy = true;
 
-  /**
-   * RP-initiated logout ends the **Ward** session too.
-   *
-   * An app sends a person to the end-session endpoint only when they chose
-   * "sign out of Ward too". Once the provider has validated the
-   * `id_token_hint` — Ward's signature, the client as its audience — the
-   * family it names in `ward_sid` is revoked, exactly as `POST /logout` would.
-   * The hint is what makes this safe to do on a GET: only the app's server ever
-   * held that ID token, so a cross-site page cannot produce one. Without a
-   * hint, nothing at Ward is revoked.
-   */
   provider.use(async (ctx: KoaContextWithOIDC, next) => {
     await next();
     if (ctx.oidc?.route !== "end_session" || ctx.status !== 200) return;
@@ -263,8 +188,6 @@ function endWardFamily(db: Database.Database, claims: Record<string, unknown>, c
   if (typeof sub !== "string" || typeof familyId !== "string") return;
 
   db.transaction(() => {
-    // The family must be this subject's — the same pairing rule as
-    // `hasLiveFamily`, here so a hint cannot name someone else's session.
     if (!listFamily(db, familyId).some((row) => row.subject === sub)) return;
     const revoked = revokeFamily(db, familyId, "logout");
     if (revoked === 0) return;

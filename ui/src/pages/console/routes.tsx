@@ -1,43 +1,3 @@
-/**
- * The whole admin console, as one element.
- *
- * ## The contract with the router
- *
- * This file is the only thing the console shares with the rest of the UI. The
- * sign-in side owns the router and the design tokens; the console owns
- * everything under `pages/console/` and exports it here as a single
- * `<ConsoleRoutes />`, which `app.tsx` mounts under `/console` inside a
- * wrapper carrying `data-ward-surface="console"`. Neither side edits a file
- * the other owns.
- *
- * **This component does not declare nested `<Route>`s.** A descendant `<Routes>`
- * with relative paths only matches deeper URLs when the parent route was
- * declared with a splat, and the contract does not say whether it was — getting
- * that wrong yields a console that renders blank for every URL but its index,
- * discovered only at integration. So the pathname is parsed here instead (see
- * `nav.ts`), which works under `path="/console/*"`, under `path="/console"`, and
- * inside a layout route alike. The only thing it needs from the router is
- * `useLocation`.
- *
- * ## It is superuser-only, and there is no second path
- *
- * There is exactly one console credential and therefore exactly one
- * administrator, permanently (`corpus/wiki/decisions-admin.md`). Nothing here
- * checks *which* identity got through, because there is only one, and nothing
- * here offers an alternative way in. An ordinary account's access token cannot
- * open any of it: the API's console session is not a JWT at all, so the
- * credentials of the estate's apps are not the same kind of thing as the
- * credential for this surface.
- *
- * ## Why nothing polls
- *
- * `GET /console/session` slides the server's idle window, so a UI polling it on
- * a timer would keep the estate's break-glass session alive indefinitely and
- * quietly delete the 15-minute idle timeout. The countdown in the top bar is
- * therefore computed locally and moved forward only by real requests — see
- * `session.tsx`.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -55,10 +15,8 @@ import { useAnnounce } from "./ui.js";
 import "./console.css";
 import * as look from "./looks.js";
 
-/** How often the countdown re-renders. Nothing is fetched on this tick. */
 const TICK_MS = 10_000;
 
-/** Said both when a request comes back `401` and when the local clock runs out first. */
 const IDLE_TIMEOUT_MESSAGE =
   "The console session ended — it idled out, hit its four-hour ceiling, or Ward was restarted. Sign in again.";
 
@@ -66,15 +24,11 @@ export function ConsoleRoutes(): React.JSX.Element {
   const location = useLocation();
   const { basePath, view } = parseConsoleLocation(location.pathname);
 
-  /** `undefined` while the first `GET /session` is in flight. */
   const [session, setSession] = useState<ConsoleSessionView | null | undefined>(undefined);
   const [signedOutBecause, setSignedOutBecause] = useState<string | undefined>(undefined);
   const [now, setNow] = useState(() => Date.now());
   const { announce, region } = useAnnounce();
 
-  // Is there already a live session? Asked once, on mount. A `401` here is the
-  // ordinary case — an operator arriving at the console cold — and not an error
-  // worth showing.
   useEffect(() => {
     let live = true;
     consoleApi.session().then(
@@ -95,11 +49,6 @@ export function ConsoleRoutes(): React.JSX.Element {
     setSignedOutBecause(IDLE_TIMEOUT_MESSAGE);
   }, []);
 
-  /**
-   * Move the local idle deadline forward by the window the server just moved it
-   * by. Called after every successful console request, which is the only thing
-   * that actually slides it server-side.
-   */
   const touch = useCallback(() => {
     setSession((current) => {
       if (current === null || current === undefined) return current;
@@ -114,21 +63,10 @@ export function ConsoleRoutes(): React.JSX.Element {
 
   const context = useConsoleContextValue({ basePath, onUnauthorized, touch, announce });
 
-  // The local deadline reached zero. The server would refuse the next request
-  // anyway; saying so before the operator types into a form that will fail is
-  // the honest order. This is derived at render rather than pushed into
-  // `session` via an effect: the local clock running out doesn't need its own
-  // `setState` call, only a render that treats the countdown as the console
-  // treats a real `401` (see the `session === null || expiredLocally` check
-  // below, and the matching `IDLE_TIMEOUT_MESSAGE` copy).
   const remaining = session === null || session === undefined ? undefined : sessionRemaining(session, now);
   const remainingSeconds = remaining?.seconds;
   const expiredLocally = remainingSeconds !== undefined && remainingSeconds <= 0;
 
-  // The countdown. A render every ten seconds, no request. Stops for good
-  // once the local deadline has passed — there is nothing left to count down
-  // to, and `session` itself is left untouched (see above) rather than nulled
-  // out just to make this effect's own dependency stop it.
   useEffect(() => {
     if (session === null || session === undefined || expiredLocally) return;
     const timer = setInterval(() => {
@@ -164,10 +102,6 @@ export function ConsoleRoutes(): React.JSX.Element {
   }
 
   return (
-    // The attribute is also on `app.tsx`'s wrapper. It is set here too because it
-    // is what re-points the token palette, and a console that silently rendered
-    // in the login page's light livery would be exactly the confusion the
-    // separate identity exists to prevent.
     <div className={look.frame} data-ward-surface="console">
       <TopBar
         basePath={basePath}
@@ -231,9 +165,6 @@ function TopBar({
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            // `POST /console/logout` is ungated and idempotent, so a failure
-            // here still leaves the console in a clean state: the cookie is
-            // cleared by the response, and the UI drops to the gate either way.
             void consoleApi.logout().finally(() => {
               if (mounted.current) setBusy(false);
               onSignedOut();

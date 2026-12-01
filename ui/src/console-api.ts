@@ -1,53 +1,14 @@
-/**
- * The console's HTTP client. Every call in the admin console goes through here.
- *
- * ## The one thing to get right: the base path
- *
- * `CONSOLE_API_BASE` is `/ward-api/console` and **every** request is built from
- * it. That is not tidiness, it is the reason the console works in a browser at
- * all. The `ward_console` cookie is issued with `Path=/ward-api/console`
- * (`api/src/auth/superuser.ts`), so the browser sends it only to URLs beneath
- * that prefix. Caddy's `handle_path /ward-api/*` strips the prefix before
- * Fastify sees it, which is why the server-side routes read `/console/...` —
- * the two are the same path seen from opposite sides.
- *
- * Build a request against `/console/...` or `/ward-api/...` instead and the
- * cookie is silently never sent: the call passes any test that stubs `fetch`,
- * and returns `401` forever in a real browser. `console-api.test.ts` asserts the
- * prefix on every method for exactly that reason.
- *
- * ## No credential ever leaves this module in a URL
- *
- * Passwords travel in a JSON body and nowhere else — never a query string,
- * never a path segment, never a log line. Fastify's default request log records
- * the URL of every request, so a password in a URL is a password in the server
- * log. There is also no response on this surface that echoes one back.
- *
- * ## Errors
- *
- * Ward answers `{"error":"<code>"}` on the admin routes and short prose on
- * `/console/login` (that route predates the convention and is left alone).
- * Everything here throws {@link ConsoleApiError}, which carries the status, the
- * raw code, and a sentence for the operator from {@link describeConsoleError}.
- * Callers render `error.message`; nothing renders a raw code.
- */
-
-/** The browser-side prefix. See the note above before changing this. */
 export const CONSOLE_API_BASE = "/ward-api/console";
 
-/** `GET /console/session` and the body of a successful `POST /console/login`. */
 export interface ConsoleSessionView {
   id: string;
   createdAt: string;
   lastSeenAt: string;
-  /** Slides forward on every console request. The countdown the UI shows. */
   idleExpiresAt: string;
-  /** Fixed at login. No amount of activity moves it. */
   absoluteExpiresAt: string;
   idleTimeoutSeconds: number;
 }
 
-/** An `apps` row. `baselineRole` is null whenever registration is closed. */
 export interface AppView {
   slug: string;
   name: string;
@@ -55,25 +16,21 @@ export interface AppView {
   baselineRole: string | null;
   createdAt: string;
   updatedAt: string;
-  /** The app as an OpenID Connect client. Public keys only. */
   oidc: OidcClientView;
 }
 
-/** `apps`' OIDC columns: redirect URIs and the app's public signing keys. */
 export interface OidcClientView {
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   jwks: { keys: Record<string, unknown>[] } | null;
 }
 
-/** `PUT /console/apps/:slug/oidc`. `jwks` is what was pasted: a JWK or a set. */
 export interface OidcClientInput {
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   jwks: unknown;
 }
 
-/** A `users` row, without the password hash — the API never sends one. */
 export interface AccountView {
   subject: string;
   username: string;
@@ -85,14 +42,6 @@ export interface AccountView {
   updatedAt: string;
 }
 
-/**
- * A `grants` row.
- *
- * `grantedBy` is a subject **or** the literal `"superuser"` or
- * `"self-registration"`. It is not a foreign key and must never be rendered as
- * a link to an account: the identity that issues the estate's first grants has
- * no `users` row to link to.
- */
 export interface GrantView {
   subject: string;
   appSlug: string;
@@ -101,56 +50,47 @@ export interface GrantView {
   grantedBy: string;
 }
 
-/** `GET /console/accounts` */
 export interface AccountListResult {
   accounts: AccountView[];
   total: number;
 }
 
-/** `GET /console/accounts/:subject`. `liveSessions` is a count, not a list. */
 export interface AccountDetailResult {
   account: AccountView;
   grants: GrantView[];
   liveSessions: number;
 }
 
-/** `GET /console/apps/:slug` */
 export interface AppDetailResult {
   app: AppView;
   grantCount: number;
 }
 
-/** `POST /console/grants` — always `200`; `created` says whether it changed. */
 export interface GrantWriteResult {
   grant: GrantView;
   created: boolean;
 }
 
-/** `DELETE /console/grants` — always `200`; `removed` is a count. */
 export interface GrantRevokeResult {
   removed: number;
   roles: string[];
 }
 
-/** `POST /console/accounts/:subject/disable` */
 export interface DisableResult {
   account: AccountView;
   sessionsRevoked: number;
 }
 
-/** `POST /console/accounts/:subject/enable` */
 export interface EnableResult {
   account: AccountView;
   changed: boolean;
 }
 
-/** `POST /console/accounts/:subject/username`. `changed: false` for the same name. */
 export interface RenameResult {
   account: AccountView;
   changed: boolean;
 }
 
-/** `DELETE /console/accounts/:subject`. The counts are what the cascade took. */
 export interface AccountDeleteResult {
   deleted: string;
   username: string;
@@ -158,20 +98,17 @@ export interface AccountDeleteResult {
   sessionsRevoked: number;
 }
 
-/** `POST /console/accounts/:subject/password`. Never echoes the password. */
 export interface PasswordRotateResult {
   subject: string;
   sessionsRevoked: number;
 }
 
-/** A patch names only what changes; `baselineRole: null` means "clear it". */
 export interface AppPatch {
   name?: string;
   publicRegistration?: boolean;
   baselineRole?: string | null;
 }
 
-/** A new app. Opening registration requires naming the baseline role here. */
 export interface NewApp {
   slug: string;
   name: string;
@@ -179,13 +116,6 @@ export interface NewApp {
   baselineRole?: string;
 }
 
-/**
- * One `audit_log` row as this client expects it.
- *
- * The shape mirrors `api/src/db/audit-log.ts`'s `AuditLogRow` with the column
- * names camel-cased the way every other console view is, and `detail` already
- * parsed from its JSON string by `GET /console/audit`.
- */
 export interface AuditRowView {
   id: number;
   at: string;
@@ -198,56 +128,35 @@ export interface AuditRowView {
   detail: unknown;
 }
 
-/**
- * The filters the audit screen offers. Every field optional.
- *
- * `actorKind` and `targetKind` are closed unions rather than `string`, because
- * the route validates them as `z.enum`s and answers `400 invalid_request` for
- * anything else — a typo here must read as a mistake, not as an empty page
- * that looks like "nothing ever happened on this surface".
- */
 export interface AuditQuery {
-  /** Only rows for an ordinary account actor. Null-subject rows are excluded. */
   actorSubject?: string;
-  /** The only way to filter console rows, whose `actor_subject` is null. */
   actorKind?: "superuser" | "account" | "system";
-  /** Matches `actor_label` exactly — a username, or `superuser`. */
   actorLabel?: string;
   targetKind?: "user" | "app" | "grant" | "session" | "token";
   targetId?: string;
   action?: string;
-  /** Keyset pagination: rows with `id` strictly below this one. */
   beforeId?: number;
   limit?: number;
 }
 
-/** `GET /console/audit`. */
 export interface AuditListResult {
   entries: AuditRowView[];
-  /** The size of the **whole** log, not of this filtered page. */
   total: number;
-  /** The cursor for the next page, or `null` when this page was the last one. */
   nextBeforeId: number | null;
 }
 
-/** A live session (device), as `GET .../sessions` and its siblings render it. */
 export interface SessionView {
-  /** The device. What `DELETE .../sessions/:familyId` takes. */
   familyId: string;
-  /** When the **current** token in this family was issued — the last refresh, not the original sign-in. */
   issuedAt: string;
   expiresAt: string;
-  /** Non-null only for a token spent and somehow left live — a raced refresh inside the grace window. */
   usedAt: string | null;
 }
 
-/** `GET /console/accounts/:subject/sessions` */
 export interface SessionListResult {
   sessions: SessionView[];
   total: number;
 }
 
-/** `DELETE /console/accounts/:subject/sessions/:familyId` */
 export interface SessionRevokeResult {
   subject: string;
   familyId: string;
@@ -255,28 +164,16 @@ export interface SessionRevokeResult {
   changed: boolean;
 }
 
-/** `POST /console/accounts/:subject/sessions/revoke` */
 export interface SessionRevokeAllResult {
   subject: string;
-  /** Families (devices) ended. */
   revoked: number;
-  /** Rows revoked, which can exceed `revoked` inside a refresh race. */
   tokensRevoked: number;
   changed: boolean;
 }
 
-/**
- * Any non-2xx answer from the console API, plus a network failure.
- *
- * `code` is Ward's machine-readable `error` field where there is one, or
- * `"network"` / `"malformed_response"` for the two failures that never reach the
- * server's error vocabulary. Branch on `code`; render `message`.
- */
 export class ConsoleApiError extends Error {
-  /** `0` when the request never got an answer. */
   readonly status: number;
   readonly code: string;
-  /** Seconds, from `Retry-After`, on a `429` only. */
   readonly retryAfterSeconds?: number;
 
   constructor(status: number, code: string, message: string, retryAfterSeconds?: number) {
@@ -287,28 +184,17 @@ export class ConsoleApiError extends Error {
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
 
-  /** The session is gone or was never there. Drop to the login screen. */
   get isUnauthorized(): boolean {
     return this.status === 401;
   }
 
-  /** The route is not deployed. Distinguishes "missing endpoint" from "no row". */
   get isMissingEndpoint(): boolean {
     return this.status === 404 && this.code === "not_found";
   }
 }
 
-/**
- * A sentence for the operator, from a status and Ward's error code.
- *
- * Pure and exported so it is tested directly. Every message says what Ward
- * refused and what to do about it; none of them apologise, and none of them
- * echo a value the caller sent — a password can be the thing that was too
- * short, and the error must not quote it.
- */
 export function describeConsoleError(status: number, code: string): string {
   switch (code) {
-    // Apps.
     case "app_exists":
       return "That slug is already registered. Slugs are permanent — pick another.";
     case "app_not_found":
@@ -318,7 +204,6 @@ export function describeConsoleError(status: number, code: string): string {
     case "baseline_role_requires_open":
       return "A baseline role only means something on an app that is open to public registration. Open the app in the same step, or leave the role unset.";
 
-    // OIDC clients.
     case "invalid_redirect_uri":
       return "A redirect URI must be an absolute https URL, or http on localhost for a dev server, with no fragment.";
     case "invalid_post_logout_redirect_uri":
@@ -328,11 +213,9 @@ export function describeConsoleError(status: number, code: string): string {
     case "private_key_not_public":
       return 'That key includes its private part ("d"). Ward must never hold it: treat the key as leaked, generate a new pair, and paste only the public line.';
 
-    // Grants.
     case "grant_target_missing":
       return "The account or the app was removed while the grant was being written. Reload and check both ends.";
 
-    // Accounts.
     case "account_not_found":
       return "No account exists with that subject.";
     case "username_taken":
@@ -342,7 +225,6 @@ export function describeConsoleError(status: number, code: string): string {
     case "password_too_long":
       return "The password is longer than Ward accepts.";
 
-    // Shared.
     case "invalid_request":
       return "Ward refused the request as malformed. Check the fields and try again.";
     case "unauthorized":
@@ -357,9 +239,6 @@ export function describeConsoleError(status: number, code: string): string {
       break;
   }
 
-  // `/console/login` predates the `{error:"<code>"}` convention and answers
-  // prose. Its three statuses are the only ones that reach here, and each has
-  // exactly one meaning on that route.
   switch (status) {
     case 400:
       return "Both a username and a password are required.";
@@ -374,10 +253,8 @@ export function describeConsoleError(status: number, code: string): string {
   }
 }
 
-/** `fetch`, narrowed to what this module uses, so a test can supply one. */
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** Every console call, one method each. See {@link createConsoleApi}. */
 export interface ConsoleApi {
   login(credentials: { username: string; password: string }): Promise<ConsoleSessionView>;
   logout(): Promise<void>;
@@ -411,7 +288,6 @@ export interface ConsoleApi {
   listAudit(query?: AuditQuery): Promise<AuditListResult>;
 }
 
-/** Serialise a query object, dropping empty values so `?action=` never appears. */
 function queryString(query: Record<string, string | number | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -424,7 +300,6 @@ function queryString(query: Record<string, string | number | undefined>): string
   return encoded === "" ? "" : `?${encoded}`;
 }
 
-/** `Retry-After` in seconds, or undefined when it is absent or a date. */
 function retryAfter(response: Response): number | undefined {
   const header = response.headers.get("retry-after");
   if (header === null) return undefined;
@@ -432,30 +307,17 @@ function retryAfter(response: Response): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
-/** Ward's `error` field, or a stand-in derived from the status. */
 function errorCode(body: unknown, status: number): string {
   if (typeof body === "object" && body !== null) {
     const field: unknown = (body as { error?: unknown }).error;
-    // `/console/login` sends prose here rather than a code. Anything with a
-    // space is prose, and mapping it by status says more than echoing it.
     if (typeof field === "string" && field !== "" && !field.includes(" ")) return field;
   }
   return status === 404 ? "not_found" : `http_${String(status)}`;
 }
 
-/**
- * Build a client over a given `fetch`.
- *
- * Every method funnels through one `call`, which is the single place the base
- * path, the credentials mode, the `no-store` and the error translation live.
- * Adding a method must not add a second place any of those are decided.
- */
 export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
   const doFetch: FetchLike = fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 
-  // `body` is widened deliberately: every caller hands over a plain object and
-  // this function is the single place it becomes JSON, so no method can forget
-  // the content-type header or serialise it a second, different way.
   async function call<T>(path: string, init: Omit<RequestInit, "body"> & { body?: unknown } = {}): Promise<T> {
     const { body, ...rest } = init;
     const headers: Record<string, string> = { accept: "application/json" };
@@ -466,8 +328,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
       response = await doFetch(`${CONSOLE_API_BASE}${path}`, {
         ...rest,
         headers,
-        // The console cookie is same-origin by construction; sending it is the
-        // entire point of the call, and `omit` here would 401 everything.
         credentials: "same-origin",
         cache: "no-store",
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -512,8 +372,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
 
   return {
     async login(credentials) {
-      // The password is in the body. It is not in the path, and this is the
-      // only method that receives one alongside a username.
       const result = await call<{ session: ConsoleSessionView }>("/login", {
         method: "POST",
         body: credentials,
@@ -522,8 +380,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
     },
 
     async logout() {
-      // Ungated and idempotent server-side, so a dead session still ends up in
-      // a clean state rather than a 401 with a cookie it cannot remove.
       await call<void>("/logout", { method: "POST" });
     },
 
@@ -583,12 +439,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
     },
 
     revokeGrant(target) {
-      /**
-       * A JSON body on a DELETE, deliberately. A role is opaque and may contain
-       * `/`, `%` or `:`, so it cannot be a path segment — and Fastify logs the
-       * URL of every request, so a role in a URL is a role in the log. Omitting
-       * `role` means "every role this account holds in this app".
-       */
       return call<GrantRevokeResult>("/grants", { method: "DELETE", body: target });
     },
 
@@ -601,8 +451,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
     },
 
     async createAccount(input) {
-      // No email field on this path: an owner-issued account has no address and
-      // therefore no reset link. Rotating the password is the recovery channel.
       const result = await call<{ account: AccountView }>("/accounts", {
         method: "POST",
         body: input,
@@ -623,7 +471,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
     },
 
     setPassword(subject, password) {
-      // The password is in the body; the subject is the only thing in the path.
       return call<PasswordRotateResult>(`/accounts/${encodeURIComponent(subject)}/password`, {
         method: "POST",
         body: { password },
@@ -647,15 +494,6 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
       return call<SessionListResult>(`/accounts/${encodeURIComponent(subject)}/sessions`);
     },
 
-    /**
-     * `DELETE /console/accounts/:subject/sessions/:familyId` — end one device.
-     *
-     * `:subject` is redundant to the write (`revokeFamily` is keyed on
-     * `familyId` alone) and checked anyway: a console that would revoke any
-     * family id given any subject is a console whose URLs cannot be trusted in
-     * an audit row or a log line. A family that belongs to somebody else
-     * answers `404 session_not_found`, identically to one that does not exist.
-     */
     revokeSession(subject, familyId) {
       return call<SessionRevokeResult>(
         `/accounts/${encodeURIComponent(subject)}/sessions/${encodeURIComponent(familyId)}`,
@@ -663,31 +501,16 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
       );
     },
 
-    /**
-     * `POST /console/accounts/:subject/sessions/revoke` — end every session,
-     * with no side effect on the account itself. The grants, password and
-     * email are untouched, and the account can sign in again immediately —
-     * the whole difference from `disableAccount`.
-     */
     revokeAllSessions(subject) {
       return call<SessionRevokeAllResult>(`/accounts/${encodeURIComponent(subject)}/sessions/revoke`, {
         method: "POST",
       });
     },
 
-    /**
-     * `GET /console/audit` — read the audit trail.
-     *
-     * `total` is the size of the **whole** log, not of this filtered page —
-     * that is what "42 shown of 1207 in the log" needs — and `nextBeforeId` is
-     * the cursor for the next older page, `null` when this page was the last
-     * one.
-     */
     listAudit(query = {}) {
       return call<AuditListResult>(`/audit${queryString({ ...query })}`);
     },
   };
 }
 
-/** The client the console uses. Tests build their own with `createConsoleApi`. */
 export const consoleApi: ConsoleApi = createConsoleApi();

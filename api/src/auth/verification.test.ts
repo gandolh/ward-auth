@@ -17,13 +17,6 @@ import {
   issueEmailVerification,
 } from "./verification.js";
 
-/**
- * Issuing and spending an email-verification token, with no HTTP anywhere.
- *
- * `openDatabase(":memory:")` via `freshDb()`, never `getDb()` — this module
- * imports no config and these tests keep it that way.
- */
-
 let db: Database.Database;
 let subject: string;
 
@@ -48,16 +41,10 @@ describe("issueEmailVerification", () => {
     expect(issued.row.email).toBe("alice@example.com");
     expect(issued.row.consumed_at).toBeNull();
 
-    // The plaintext is not in the row and is not recoverable from it.
     expect(issued.row.token_hash).not.toBe(issued.token);
     expect(issued.row.token_hash).toBe(hashVerificationToken(issued.token));
   });
 
-  /**
-   * Without the delete, every link ever mailed keeps working until its own
-   * expiry — three links means three live credentials to the account sitting in
-   * three mailboxes, and retiring one means nothing.
-   */
   it("retires the previous outstanding token", () => {
     const first = issueEmailVerification(db, { subject, email: "alice@example.com" });
     const second = issueEmailVerification(db, { subject, email: "alice@example.com" });
@@ -95,13 +82,9 @@ describe("consumeEmailVerification", () => {
       target_kind: "user",
       target_id: subject,
     });
-    // The address is on the row this event describes; a second copy in an
-    // append-only table that is never pruned buys nothing.
     expect(audit[0]!.detail).not.toContain("alice@example.com");
 
-    // The acceptance criterion: replaying it fails.
     expect(consumeEmailVerification(db, issued.token).status).toBe("invalid");
-    // And the replay audits nothing — this endpoint is fed by anonymous input.
     expect(listAudit(db)).toHaveLength(1);
   });
 
@@ -114,7 +97,6 @@ describe("consumeEmailVerification", () => {
 
     expect(consumeEmailVerification(db, issued.token).status).toBe("expired");
 
-    // Not spent: the row is untouched, so nothing has been silently burned.
     const row = findVerificationToken(db, hashVerificationToken(issued.token))!;
     expect(row.consumed_at).toBeNull();
     expect(findUserBySubject(db, subject)!.email_verified).toBe(0);
@@ -128,12 +110,6 @@ describe("consumeEmailVerification", () => {
     expect(listAudit(db)).toHaveLength(0);
   });
 
-  /**
-   * `password_reset` is a purpose Ward deliberately does not build. If a
-   * later change does, its tokens must not be spendable through the verification
-   * path — so the purpose is asserted here rather than assumed from the fact
-   * that nothing writes one today.
-   */
   it("refuses a password_reset token", () => {
     const token = "f".repeat(64);
     insertVerificationToken(db, {
@@ -146,15 +122,9 @@ describe("consumeEmailVerification", () => {
 
     expect(consumeEmailVerification(db, token).status).toBe("invalid");
     expect(findUserBySubject(db, subject)!.email_verified).toBe(0);
-    // Still unspent — refusing it must not burn it either.
     expect(findVerificationToken(db, hashVerificationToken(token))!.consumed_at).toBeNull();
   });
 
-  /**
-   * The token carries the address that was proved, which for a change of
-   * address is not the one on the account yet. That is why `markEmailVerified`
-   * takes an address rather than reading one back off the row.
-   */
   it("verifies the address the token was issued for, not the account's current one", () => {
     const withOld = seedUser(db, "Bob", "old@example.com").subject;
     const issued = issueEmailVerification(db, { subject: withOld, email: "new@example.com" });

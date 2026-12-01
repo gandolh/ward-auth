@@ -12,17 +12,6 @@ import { createWardIdentities, type WardIdentities } from "../ward/identities.js
 import { wardAuth } from "./plugin.js";
 import { REAUTHENTICATION_MAX_AGE_SECONDS, isFreshReauthentication, type WardSignInOptions } from "./ward.js";
 
-/**
- * "Sign in with Ward" end to end: the library's plugin in a test app, against
- * a real Ward built in-process (see `testing/ward-harness.ts`). The browser is
- * simulated with external URLs on both origins and a Path-aware cookie jar per
- * origin, so a cookie scoped where the flow cannot see it breaks the flow here
- * too.
- *
- * The app's clock is injected: the 30-second cache is tested by moving it.
- * Ward runs on the real clock.
- */
-
 const APP_ORIGIN = "http://localhost:5173";
 const API_PREFIX = "/myapp-api";
 const REDIRECT_URI = `${APP_ORIGIN}${API_PREFIX}/auth/ward/callback`;
@@ -90,7 +79,6 @@ function browser(app: TestApp = t): Browser {
 
 const api = (path: string) => `${APP_ORIGIN}${API_PREFIX}${path}`;
 
-/** Press "Sign in with Ward" (or link, or reauthenticate) and follow it home. */
 async function wardRoundTrip(
   b: Browser,
   username: string | undefined,
@@ -104,18 +92,11 @@ async function wardRoundTrip(
   return b.follow(url, username);
 }
 
-/**
- * Walk Ward's side of an authorization by hand, signing in as `username` if
- * Ward asks, and return the callback URL Ward sends the browser to — without
- * presenting it, so a test can present it with cookies of its choosing.
- */
 async function walkToCallback(b: Browser, url: string, username?: string): Promise<string> {
   let next = url;
   for (let hop = 0; hop < 10; hop += 1) {
     const at = new URL(next);
     if (at.origin === APP_ORIGIN) return next;
-    // Ward's account chooser, offering a session from before this sign-in:
-    // the person picks "Continue as <name>".
     if (at.pathname === "/ward/login" && at.searchParams.get("choose") === "1") {
       next = `${WARD_ORIGIN}${WARD_PREFIX}/refresh/oidc/${at.searchParams.get("oidc")}/continue`;
       continue;
@@ -132,7 +113,6 @@ async function walkToCallback(b: Browser, url: string, username?: string): Promi
   throw new Error("Ward did not send the browser back in 10 hops");
 }
 
-/** Move every Ward sign-in into the past, as if the password was typed that long ago. */
 function backdateWardSignIns(seconds: number): void {
   ward.db.exec(`UPDATE refresh_tokens SET issued_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${seconds} seconds')`);
 }
@@ -173,7 +153,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   ward.start();
-  clock += 60 * 60 * 1000; // a fresh 30-second window for every test
+  clock += 60 * 60 * 1000;
 });
 
 describe("a first Ward sign-in", () => {
@@ -185,8 +165,6 @@ describe("a first Ward sign-in", () => {
     expect(askedForPassword).toBe(true);
     expect(landed.href).toBe(`${APP_ORIGIN}/myapp/`);
 
-    // The flow cookie was scoped to the callback and is gone; the session
-    // cookie is scoped to the API.
     expect(b.cookie(APP_ORIGIN, `${COOKIE}_ward`)).toBeUndefined();
     expect(b.cookie(APP_ORIGIN, COOKIE)?.path).toBe(API_PREFIX);
 
@@ -231,7 +209,6 @@ describe("a first Ward sign-in", () => {
   it("gives a Ward user whose name reads the same as a local user's a suffixed name", async () => {
     await seedUsers(t.accounts, [{ username: "noel", password: LOCAL_PASSWORD, role: "admin" }]);
     const local = (await t.accounts.findUserByUsername("noel"))!;
-    // A zero for the o, in capitals: it reads as NOEL, which folds to noel.
     const subject = await ward.createAccount("N0EL", "myapp", ["viewer"]);
 
     const b = browser();
@@ -355,13 +332,10 @@ describe("Ward's refusals", () => {
 
     await t.accounts.disableUser(user.id);
 
-    // The open session stops on its next request.
     expect((await me(b)).statusCode).toBe(401);
-    // A password sign-in fails like a wrong password.
     const refused = await login(LOCAL_PASSWORD);
     expect(refused.statusCode).toBe(401);
     expect(refused.json()).toEqual((await login("not the password")).json());
-    // "Sign in with Ward" lands where a Ward refusal does, with no second user.
     const again = browser();
     const { landed } = await wardRoundTrip(again, "della");
     expect(landed.pathname).toBe("/myapp/login");
@@ -446,7 +420,6 @@ describe("a refused sign-in keeps the path it was started with (0.7.0)", () => {
     const { landed } = await wardRoundTrip(browser(), "omar");
     expect(landed.href).toBe(`${APP_ORIGIN}/myapp/login?ward_error=access_denied`);
 
-    // The path lives in the flow cookie: a callback without one has nothing to carry.
     const b = browser();
     const started = await b.request("POST", api("/auth/ward/start"), {
       json: { returnTo: RETURN_TO },
@@ -458,7 +431,7 @@ describe("a refused sign-in keeps the path it was started with (0.7.0)", () => {
 
   it("never carries a path to the settings page, where a link fails", async () => {
     await ward.createAccount("lena", "myapp", ["viewer"]);
-    await wardRoundTrip(browser(), "lena"); // creates and links a user "lena"
+    await wardRoundTrip(browser(), "lena");
     await seedUsers(t.accounts, [{ username: "lena-local", password: LOCAL_PASSWORD, role: "a" }]);
     const b = browser();
     await b.request("POST", api("/auth/login"), {
@@ -481,7 +454,6 @@ describe("the 30-second check", () => {
 
     ward.modules.refresh.revokeFamily(ward.db, familyOf(subject), "admin");
 
-    // Inside the 30 seconds the cached answer stands.
     clock += 29_000;
     expect((await me(b)).statusCode).toBe(200);
 
@@ -489,7 +461,6 @@ describe("the 30-second check", () => {
     const refused = await me(b);
     expect(refused.statusCode).toBe(401);
     expect(refused.json()).toEqual({ error: "unauthorized", reason: "ward_session_ended" });
-    // The session ended here too: the cookie is cleared and stays dead.
     expect(b.cookie(APP_ORIGIN, COOKIE)).toBeUndefined();
   });
 
@@ -532,10 +503,8 @@ describe("the 30-second check", () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.json()).toMatchObject({ user: { username: "gina" }, origin: "local" });
 
-    // The Ward session was refused, not ended: it works again when Ward is back.
     ward.start();
     expect((await me(viaWard)).statusCode).toBe(200);
-    // Only the Ward session ever asked; the local one never did.
     expect(ward.calls.slice(callsBefore).every((path) => path === "/session-status")).toBe(true);
   });
 
@@ -591,8 +560,6 @@ describe("linking from settings", () => {
     expect(await t.identities.subjectOf(local.id)).toBe(subject);
     expect(await session(b)).toMatchObject({ user: { id: local.id }, ward: { linked: true } });
 
-    // The local session carried on; a later Ward sign-in is the same user,
-    // keeping the local role (the app's row owns it).
     const other = browser();
     await wardRoundTrip(other, "judy-at-ward");
     expect((await me(other)).json()).toMatchObject({
@@ -603,7 +570,7 @@ describe("linking from settings", () => {
 
   it("refuses a Ward account already linked to someone else", async () => {
     await ward.createAccount("kate", "myapp", ["viewer"]);
-    await wardRoundTrip(browser(), "kate"); // creates and links a user "kate"
+    await wardRoundTrip(browser(), "kate");
 
     await seedUsers(t.accounts, [{ username: "kate-local", password: LOCAL_PASSWORD, role: "a" }]);
     const b = browser();
@@ -634,7 +601,6 @@ describe("linking from settings", () => {
     ]);
     await ward.createAccount("victim-at-ward", "myapp", ["viewer"]);
 
-    // The attacker starts a link on their own account…
     const attacker = browser();
     await attacker.request("POST", api("/auth/login"), {
       json: { username: "mallory", password: LOCAL_PASSWORD },
@@ -645,7 +611,6 @@ describe("linking from settings", () => {
     const flowCookie = attacker.cookie(APP_ORIGIN, `${COOKIE}_ward`)!;
     expect(flowCookie.path).toBe(`${API_PREFIX}/auth/ward/callback`);
 
-    // …and gets the victim's browser, signed in as the victim, to finish it.
     const victim = browser();
     await victim.request("POST", api("/auth/login"), {
       json: { username: "victim", password: LOCAL_PASSWORD },
@@ -654,10 +619,8 @@ describe("linking from settings", () => {
     const toCallback = await victim
       .follow(new URL(String(authorize.headers.location), WARD_ORIGIN).href, "victim-at-ward")
       .catch(() => undefined);
-    // Without the attacker's flow cookie the callback is refused outright.
     expect(toCallback?.landed.searchParams.get("ward_error")).toBe("invalid_callback");
 
-    // With it planted, the session check refuses it.
     const planted = browser();
     await planted.request("POST", api("/auth/login"), {
       json: { username: "victim", password: LOCAL_PASSWORD },
@@ -669,7 +632,6 @@ describe("linking from settings", () => {
     const victimSession = planted.cookie(APP_ORIGIN, COOKIE)!;
     const authorized = await planted.request("GET", restarted.json<{ url: string }>().url);
     let next = new URL(String(authorized.headers.location), WARD_ORIGIN).href;
-    // Walk Ward's side by hand, then present the callback with both cookies.
     for (let hop = 0; hop < 10; hop += 1) {
       const at = new URL(next);
       if (at.origin === APP_ORIGIN) break;
@@ -700,7 +662,6 @@ describe("linking from settings", () => {
 });
 
 describe("linking and unlinking ask for the account's password", () => {
-  /** A local user with a password, signed in on a fresh browser. */
   async function signedIn(username: string): Promise<{ b: Browser; id: string }> {
     await seedUsers(t.accounts, [{ username, password: LOCAL_PASSWORD, role: "admin" }]);
     const b = browser();
@@ -728,7 +689,6 @@ describe("linking and unlinking ask for the account's password", () => {
     });
     expect(wrong.statusCode).toBe(401);
     expect(wrong.json()).toEqual({ error: "invalid_credentials" });
-    // No round trip started, and the session carries on.
     expect(b.cookie(APP_ORIGIN, `${COOKIE}_ward`)).toBeUndefined();
     expect(await session(b)).toMatchObject({ user: { id }, ward: { linked: false } });
 
@@ -765,13 +725,11 @@ describe("linking and unlinking ask for the account's password", () => {
       headers,
     });
     expect(unlinked.statusCode).toBe(200);
-    // A local session: it carries on.
     expect(unlinked.json()).toEqual({ signedOut: false });
     expect(await t.identities.subjectOf(id)).toBeUndefined();
   });
 
   it("answers the 409s first, whatever the body carries", async () => {
-    // Signed in with Ward only: linked, and no local password.
     await ward.createAccount("sven", "myapp", ["viewer"]);
     const wardOnly = browser();
     await wardRoundTrip(wardOnly, "sven");
@@ -785,13 +743,11 @@ describe("linking and unlinking ask for the account's password", () => {
     }
     expect(await session(wardOnly)).toMatchObject({ user: { hasPassword: false }, ward: { linked: true } });
 
-    // A password and no link: nothing to unlink.
     const { b } = await signedIn("tilda");
     const unlink = await b.request("POST", api("/auth/ward/unlink"), { json: { currentPassword: LOCAL_PASSWORD } });
     expect(unlink.statusCode).toBe(409);
     expect(unlink.json()).toEqual({ error: "not_linked" });
 
-    // No password and no link, as an app can create one: no password to ask for.
     const bare = await t.accounts.createUser({ username: "viggo", role: "admin" });
     const { token } = await t.accounts.startSession(bare.id);
     const link = await t.app.inject({
@@ -829,7 +785,6 @@ describe("linking and unlinking ask for the account's password", () => {
     });
     expect(change.statusCode).toBe(429);
 
-    // Signing in keeps its own budget.
     const login = await browser().request("POST", api("/auth/login"), {
       json: { username: "xena", password: LOCAL_PASSWORD },
       headers,
@@ -837,7 +792,6 @@ describe("linking and unlinking ask for the account's password", () => {
     expect(login.statusCode).toBe(200);
   });
 
-  /** The flow cookie this browser holds, with these fields changed. */
   function changedFlow(b: Browser, changes: Record<string, unknown>): string {
     const flow = JSON.parse(
       Buffer.from(b.cookie(APP_ORIGIN, `${COOKIE}_ward`)!.value, "base64url").toString("utf8"),
@@ -845,7 +799,6 @@ describe("linking and unlinking ask for the account's password", () => {
     return Buffer.from(JSON.stringify({ ...flow, ...changes }), "utf8").toString("base64url");
   }
 
-  /** Present the callback Ward sent the browser to, with exactly this flow and session. */
   function present(callback: string, flow: string, sessionToken: string): Promise<LightMyRequestResponse> {
     const url = new URL(callback);
     return t.app.inject({
@@ -860,8 +813,6 @@ describe("linking and unlinking ask for the account's password", () => {
     await ward.createAccount("zora-at-ward", "myapp", ["viewer"]);
     const sessionToken = b.cookie(APP_ORIGIN, COOKIE)!.value;
 
-    // A link flow that `POST /ward/link` never held: a sign-in's, marked as a
-    // link of this session.
     const started = await b.request("POST", api("/auth/ward/start"), { json: {} });
     const flow = changedFlow(b, { mode: "link", sessionIdHash: hashSessionToken(sessionToken) });
     const callback = await walkToCallback(b, started.json<{ url: string }>().url, "zora-at-ward");
@@ -871,7 +822,6 @@ describe("linking and unlinking ask for the account's password", () => {
     expect(await t.identities.subjectOf(id)).toBeUndefined();
     expect(await session(b)).toMatchObject({ user: { id }, ward: { linked: false } });
 
-    // Started with the password, the same link finishes.
     const { landed } = await wardRoundTrip(b, "zora-at-ward", "/auth/ward/link", {
       currentPassword: LOCAL_PASSWORD,
     });
@@ -885,7 +835,6 @@ describe("linking and unlinking ask for the account's password", () => {
     await ward.createAccount("bram-at-ward", "myapp", ["viewer"]);
     const cleoSession = cleo.b.cookie(APP_ORIGIN, COOKIE)!.value;
 
-    // Bram's held start, presented as Cleo's.
     const started = await bram.b.request("POST", api("/auth/ward/link"), {
       json: { currentPassword: LOCAL_PASSWORD },
     });
@@ -907,7 +856,6 @@ describe("linking and unlinking ask for the account's password", () => {
     expect(started.statusCode).toBe(200);
     const callback = await walkToCallback(b, started.json<{ url: string }>().url, "yusuf-at-ward");
     clock += 10 * 60 * 1000 + 1;
-    // The flow's own start time moved with the clock: only the held start is old.
     const finished = await present(callback, changedFlow(b, { startedAt: clock }), sessionToken);
     expect(finished.headers.location).toBe(`${APP_ORIGIN}/myapp/settings?ward_error=invalid_callback`);
     expect(await t.identities.subjectOf(id)).toBeUndefined();
@@ -915,7 +863,6 @@ describe("linking and unlinking ask for the account's password", () => {
 });
 
 describe("a callback carrying a cookie more than once", () => {
-  /** Present the callback Ward sent the browser to, with these cookies and no others. */
   function presentCallback(callback: string, cookie: string): Promise<LightMyRequestResponse> {
     const url = new URL(callback);
     return t.app.inject({
@@ -925,7 +872,6 @@ describe("a callback carrying a cookie more than once", () => {
     });
   }
 
-  /** The session cookie a response set, or undefined. */
   function sessionSet(response: LightMyRequestResponse): string | undefined {
     const header = response.headers["set-cookie"];
     const all = Array.isArray(header) ? header : header === undefined ? [] : [header];
@@ -952,7 +898,6 @@ describe("a callback carrying a cookie more than once", () => {
     }
     expect(await t.accounts.findUserByUsername("piet")).toBeUndefined();
 
-    // The same callback with the one flow cookie signs in: the code was never spent.
     const finished = await presentCallback(callback, `${COOKIE}_ward=${flow}`);
     expect(finished.headers.location).toBe(`${APP_ORIGIN}/myapp/`);
     expect(sessionSet(finished)).toBeDefined();
@@ -977,7 +922,6 @@ describe("a callback carrying a cookie more than once", () => {
     const ulla = (await t.accounts.findUserByUsername("ulla"))!;
     expect(await t.identities.subjectOf(ulla.id)).toBeUndefined();
 
-    // A fresh link, presented with the one session cookie that started it, finishes.
     const restarted = await b.request("POST", api("/auth/ward/link"), { json: { currentPassword: LOCAL_PASSWORD } });
     const freshFlow = b.cookie(APP_ORIGIN, `${COOKIE}_ward`)!.value;
     const freshCallback = await walkToCallback(b, restarted.json<{ url: string }>().url, "ulla-at-ward");
@@ -1024,13 +968,10 @@ describe("settings: local password and unlink", () => {
     const b = browser();
     await wardRoundTrip(b, "tess");
 
-    // Seconds after a sign-in where the password was typed: still refused.
     const typed = await setPassword(b);
     expect(typed.statusCode).toBe(403);
     expect(typed.json()).toEqual({ error: "reauthentication_required" });
 
-    // The shared-machine case: anyone at the keyboard can press "Sign in with
-    // Ward" again, and with Ward's session live it asks for nothing.
     const { askedForPassword } = await wardRoundTrip(b, undefined);
     expect(askedForPassword).toBe(false);
     expect((await me(b)).json()).toMatchObject({ user: { username: "tess" }, origin: "ward" });
@@ -1046,27 +987,21 @@ describe("settings: local password and unlink", () => {
     await wardRoundTrip(b, "mia");
     expect((await setPassword(b)).statusCode).toBe(403);
 
-    // Reauthenticate: Ward asks for the password again, even with its session
-    // live. Its sign-in must predate the authorization by more than the
-    // provider's one-second resolution, as it would in life.
     backdateWardSignIns(60);
     const { landed, askedForPassword } = await wardRoundTrip(b, "mia", "/auth/ward/reauthenticate");
     expect(askedForPassword).toBe(true);
     expect(landed.searchParams.get("ward")).toBe("reauthenticated");
 
-    // Nine minutes on, the reauthentication still counts.
     clock += 9 * 60 * 1000;
     const set = await setPassword(b);
     expect(set.statusCode, set.body).toBe(204);
     expect(await session(b)).toMatchObject({ user: { hasPassword: true } });
 
-    // Now a password change needs the current one.
     const missing = await b.request("POST", api("/auth/ward/set-password"), {
       json: { newPassword: "another long password" },
     });
     expect(missing.statusCode).toBe(400);
 
-    // And unlinking is allowed; this session began with Ward, so it ends.
     const unlinked = await b.request("POST", api("/auth/ward/unlink"), { json: { currentPassword: LOCAL_PASSWORD } });
     expect(unlinked.statusCode).toBe(200);
     expect(unlinked.json()).toEqual({ signedOut: true });
@@ -1096,13 +1031,9 @@ describe("settings: local password and unlink", () => {
     await ward.createAccount("uma", "myapp", ["viewer"]);
     const b = browser();
     await wardRoundTrip(b, "uma");
-    // Ward's session is live, but its password was typed ten minutes ago.
     backdateWardSignIns(600);
     const sessionToken = b.cookie(APP_ORIGIN, COOKIE)!.value;
 
-    // The flow cookie is not signed: someone at the keyboard can take a plain
-    // (silent) sign-in and relabel it a reauthentication of this session, or
-    // also ask Ward for a long max_age so the token does carry an auth_time.
     for (const extra of ["", "&max_age=86400"]) {
       const started = await b.request("POST", api("/auth/ward/start"), { json: {} });
       const flow = JSON.parse(
@@ -1145,11 +1076,9 @@ describe("isFreshReauthentication", () => {
         issuedAt: iat,
       }),
     ).toBe(false);
-    // Missing: Ward sends auth_time only when asked (prompt=login, max_age).
     expect(isFreshReauthentication({ issuedAt: iat })).toBe(false);
     expect(isFreshReauthentication({ authTime: iat })).toBe(false);
     expect(isFreshReauthentication({})).toBe(false);
-    // A second or two of rounding the other way is tolerated; more is not.
     expect(isFreshReauthentication({ authTime: iat + 5, issuedAt: iat })).toBe(true);
     expect(isFreshReauthentication({ authTime: iat + 6, issuedAt: iat })).toBe(false);
   });
@@ -1222,7 +1151,6 @@ describe("Ward down", () => {
       expect(refused.statusCode).toBe(503);
       expect(refused.json()).toEqual({ error: "ward_unavailable" });
 
-      // Discovery failing is not cached.
       ward.start();
       const started = await b.request("POST", api("/auth/ward/start"), { json: {} });
       expect(started.statusCode).toBe(200);
@@ -1235,7 +1163,6 @@ describe("Ward down", () => {
     await ward.createAccount("ruth", "myapp", ["viewer"]);
     const b = browser();
     const started = await b.request("POST", api("/auth/ward/start"), { json: {} });
-    // Walk Ward's side, then stop Ward before the app redeems the code.
     let next = started.json<{ url: string }>().url;
     for (let hop = 0; hop < 10; hop += 1) {
       const at = new URL(next);
@@ -1251,7 +1178,6 @@ describe("Ward down", () => {
     ward.stop();
     const callback = await b.request("GET", next);
     expect(callback.statusCode).toBe(303);
-    // Discovery is cached by now, so this is the token request failing.
     expect(callback.headers.location).toBe(`${APP_ORIGIN}/myapp/login?ward_error=ward_unavailable`);
   });
 

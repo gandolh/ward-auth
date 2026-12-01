@@ -5,18 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-/**
- * `GET /session` — Ward's own "who am I", over a real login.
- *
- * Includes the duplicate-cookie case: a browser that signed in before the
- * shared-cookie contract was retired holds a `ward_session` at
- * `Path=/` beside the current one at `Path=/ward-api`, and sends both.
- *
- * Every import of `../config.js` and its dependents is dynamic: `config.ts`
- * validates the environment at import time and would be hoisted above the
- * `process.env` assignments below.
- */
-
 const ORIGIN = "https://ward.test";
 const PASSWORD = "correct-horse-battery";
 
@@ -64,7 +52,6 @@ async function login(username = "alice"): Promise<LightMyRequestResponse> {
   return response;
 }
 
-/** Read the session the way the UI does: `GET`, cookie, nothing else. */
 async function readSession(token: string | undefined): Promise<LightMyRequestResponse> {
   return app.inject({
     method: "GET",
@@ -73,7 +60,6 @@ async function readSession(token: string | undefined): Promise<LightMyRequestRes
   });
 }
 
-/** `GET /session` with several `ward_session` values on one header, in order. */
 async function readSessionWith(tokens: string[]): Promise<LightMyRequestResponse> {
   return app.inject({
     method: "GET",
@@ -168,10 +154,6 @@ describe("a live session", () => {
     });
   });
 
-  /**
-   * `ui/src/lib/session.ts` is written against exactly these four fields and
-   * the "always 200" contract; if the shape drifts, that file breaks silently.
-   */
   it("returns exactly the four documented fields", async () => {
     grant("newspapper", "reader");
     const live = await readSession(cookieValue(await login(), mod.cookie.ACCESS_COOKIE_NAME));
@@ -221,8 +203,6 @@ describe("active is false", () => {
     });
     expect(out.statusCode).toBe(204);
 
-    // The signature is still perfectly good — liveness is a separate question,
-    // and it is the one this route answers.
     await expect(mod.service.verifyWardAccessToken(access)).resolves.toBeDefined();
     expect((await readSession(access)).body).toBe(inactive);
   });
@@ -237,7 +217,6 @@ describe("active is false", () => {
 });
 
 describe("two ward_session cookies on one request", () => {
-  /** A token that verifies but whose family was signed out. */
   async function signedButRevoked(): Promise<string> {
     const session = await login();
     const access = cookieValue(session, mod.cookie.ACCESS_COOKIE_NAME);
@@ -261,11 +240,9 @@ describe("two ward_session cookies on one request", () => {
     const alsoLive = cookieValue(await login(), mod.cookie.ACCESS_COOKIE_NAME);
     const dead = await signedButRevoked();
 
-    // Each one alone is what it is.
     expect((await readSessionWith([live])).json()).toMatchObject({ active: true, subject });
     expect((await readSessionWith([alsoLive])).json()).toMatchObject({ active: true, subject });
 
-    // Two values: the browser's order cannot say which is Ward's, so neither counts.
     for (const values of [
       ["not-a-token", live],
       [live, "not-a-token"],
@@ -283,10 +260,6 @@ describe("two ward_session cookies on one request", () => {
   });
 });
 
-/**
- * The token can come from the cookie and from nowhere else, so the route grants
- * no capability that setting the cookie did not already grant.
- */
 describe("the token comes from the cookie and nowhere else", () => {
   it("ignores an access token offered in the query string", async () => {
     const access = cookieValue(await login(), mod.cookie.ACCESS_COOKIE_NAME);
@@ -296,10 +269,6 @@ describe("the token comes from the cookie and nowhere else", () => {
       url: `/session?accessToken=${encodeURIComponent(access)}`,
     });
 
-    // No cookie header, so: not signed in — despite a live token being right
-    // there in the URL. This also keeps the token out of Fastify's request log
-    // line from ever being *useful*, which is the constraint `introspect.ts`
-    // records about query strings.
     expect(response.body).toBe(JSON.stringify({ active: false }));
   });
 

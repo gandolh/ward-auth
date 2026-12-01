@@ -3,10 +3,6 @@ import { expect, test } from "@playwright/test";
 import { open } from "./open";
 import { SCREENS } from "./screens";
 
-/*
- * The Floor, screen by screen: every keyboard stop shows a visible focus ring, nothing moves under reduced motion,
- * and a 390 px phone never scrolls sideways, in both public themes.
- */
 for (const screen of SCREENS) {
   test.describe(screen.name, () => {
     test("every Tab stop shows a visible focus ring", async ({ page }) => {
@@ -19,7 +15,6 @@ for (const screen of SCREENS) {
           if (element === null || element === document.body) return null;
           if (element.hasAttribute("data-visited")) return "again" as const;
           element.setAttribute("data-visited", "");
-          // The Theme radios are invisible and cover their segment, so the ring is drawn on the segment beside them.
           const drawn = getComputedStyle(element).opacity === "0" ? (element.nextElementSibling ?? element) : element;
           const style = getComputedStyle(drawn);
           const label = `${element.tagName} ${element.getAttribute("aria-label") ?? element.textContent.trim().slice(0, 30)}`;
@@ -39,10 +34,8 @@ for (const screen of SCREENS) {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await open(page, screen);
       const moving = await page.evaluate(() => {
-        // The reduced-motion rule leaves 0.01 ms, which no eye sees: anything up to a millisecond counts as still.
         const seconds = (value: string): number =>
           value.endsWith("ms") ? parseFloat(value) / 1000 : parseFloat(value);
-        // A transition the click just started is "running" for the one frame its 0.01 ms takes, so count by length.
         const running = document.getAnimations().filter((animation) => {
           const duration = animation.effect?.getComputedTiming().duration;
           return animation.playState === "running" && typeof duration === "number" && duration > 1;

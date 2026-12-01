@@ -1,33 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
-/**
- * Password hashing and verification — `node:crypto` scrypt, no dependency.
- *
- * Ported from Ward's `api/src/auth/password.ts` unchanged in behaviour, so a
- * hash written by either verifies in the other.
- *
- * **scrypt rather than argon2id is a recorded decision** (Ward's
- * `corpus/wiki/decisions-implementation.md`, "node:crypto scrypt for passwords,
- * not argon2id"). The short version: argon2id is the better primitive and
- * resists GPU attack more strongly, but it is a native build. This file ships
- * inside a bundle every app copies in, and a native addon cannot be bundled at
- * all — it would put an install step back into a copy whose whole point is
- * having none, and a failed compile on a Node upgrade would take that app's
- * login with it. Do not swap this out without reopening that decision.
- *
- * Two hard rules for anything that edits this file:
- *
- *  1. **Every comparison goes through `timingSafeEqual`.** A `===` on two hex
- *     strings leaks the length of the matching prefix, one byte at a time, to
- *     anyone who can measure the response.
- *  2. **Never short-circuit before the KDF runs.** `verifyPassword` derives a
- *     key even when the stored value is unparseable, and `spendDummyHash`
- *     exists so the *unknown username* path costs the same as the wrong
- *     password path. Skipping the work when the answer is already known is
- *     exactly how a login endpoint becomes an account-enumeration oracle.
- */
-
 const scrypt = promisify(scryptCallback) as (
   password: string | Buffer,
   salt: string | Buffer,
@@ -35,39 +8,13 @@ const scrypt = promisify(scryptCallback) as (
   options: { N: number; r: number; p: number; maxmem: number },
 ) => Promise<Buffer>;
 
-/**
- * The scrypt work factors.
- *
- * `N = 2^14` at `r = 8` needs `128 * N * r` = 16 MiB of memory per hash and
- * lands around 40–70 ms on the VPS this runs on. That is the useful shape: slow
- * enough to make offline guessing expensive, fast enough that a login does not
- * hold a connection open long enough to become its own denial of service.
- *
- * `maxmem` is passed explicitly rather than left to default. Node's default is
- * 32 MiB, which `128 * N * r` sits *exactly* at for `N = 2^15` — so raising `N`
- * one notch without touching this line fails at runtime with an opaque OpenSSL
- * error rather than simply being slower. Naming a ceiling with headroom means
- * the next person to turn the dial gets a hash that works.
- *
- * **These parameters are not stored in the hash string.** The stored format is
- * `saltHex:hashHex` and nothing else, as Ward stores it. The consequence is that
- * changing any constant below invalidates every existing hash: a stored value
- * derived at the old cost will simply stop matching, and the only migration
- * available is rehash-on-next-login (verify with the old parameters, then
- * `setPasswordHash` with the new ones). If that day comes, add a version prefix
- * to the format first — the parse below already rejects anything that is not
- * exactly two colon-separated fields, so a versioned value cannot be mistaken
- * for a valid one.
- */
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const SCRYPT_MAXMEM = 64 * 1024 * 1024;
 
-/** Derived key length in bytes. */
 const KEY_BYTES = 64;
 
-/** Per-password salt length in bytes. 128 bits from the OS CSPRNG. */
 const SALT_BYTES = 16;
 
 /**
@@ -152,18 +99,11 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parsed = parseStored(stored);
 
-  // A parse failure still gets a salt and an expected digest of the right
-  // length, so the work below is identical either way. `parsed !== undefined`
-  // is re-tested at the end rather than here so that no early `return` can
-  // skip the KDF.
   const salt = parsed?.salt ?? randomBytes(SALT_BYTES);
   const expected = parsed?.hash ?? Buffer.alloc(KEY_BYTES);
 
   const actual = await derive(password, salt);
 
-  // `timingSafeEqual` throws on a length mismatch rather than returning false,
-  // so the lengths have to agree before it is called. Comparing lengths is not
-  // a leak: the digest length is a constant of this module, not a secret.
   if (actual.length !== expected.length) {
     return false;
   }
@@ -203,12 +143,6 @@ export async function spendDummyHash(password: string): Promise<false> {
 }
 
 async function derive(password: string, salt: Buffer): Promise<Buffer> {
-  // The password is passed as a string and encoded UTF-8 by the binding.
-  // Deliberately NOT Unicode-normalised: normalising would change the hash of
-  // every password containing a composed character, and Ward never normalised
-  // either, so hashes stay portable between the two. `foldUsername`
-  // normalises the *username* because two usernames that look identical is a
-  // real problem; two byte-different passwords are not.
   return scrypt(password, salt, KEY_BYTES, {
     N: SCRYPT_N,
     r: SCRYPT_R,
@@ -222,17 +156,6 @@ interface ParsedHash {
   hash: Buffer;
 }
 
-/**
- * Split `saltHex:hashHex` into buffers, or `undefined` if it is not that.
- *
- * Strict on purpose: exactly two fields, both non-empty valid hex, and the
- * digest exactly `KEY_BYTES` long. `Buffer.from(s, "hex")` silently truncates
- * at the first non-hex character — `"zz"` parses as an empty buffer and
- * `"ab!cd"` as a single byte — so the round-trip length check below is what
- * actually rejects junk. Without it a stored value of `"z:z"` would produce two
- * empty buffers, and an empty-vs-empty `timingSafeEqual` returns **true**:
- * every password would match.
- */
 function parseStored(stored: string): ParsedHash | undefined {
   const parts = stored.split(":");
   if (parts.length !== 2) return undefined;
@@ -246,7 +169,6 @@ function parseStored(stored: string): ParsedHash | undefined {
   return { salt, hash };
 }
 
-/** `Buffer.from(value, "hex")`, but `undefined` rather than a silent truncation. */
 function fromHex(value: string): Buffer | undefined {
   const buffer = Buffer.from(value, "hex");
   return buffer.length * 2 === value.length ? buffer : undefined;

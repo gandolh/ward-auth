@@ -1,15 +1,3 @@
-// Writes the two copies of the table the username skeleton maps through, from Unicode's own files:
-//
-//   node scripts/confusables.mjs <confusables.txt> <license.txt>
-//
-// confusables.txt is https://www.unicode.org/Public/<version>/security/confusables.txt and license.txt is
-// https://www.unicode.org/license.txt. One run writes Ward's copy (api/src/db/confusables.ts) and the library's
-// (shared-library/src/core/confusables.ts): the library ships as a bundle apps copy, so it can't import Ward's api/,
-// and both copies hold the same mappings from the same file. Each module keeps the mappings only (the source's
-// comments are most of its size), and its header records the version, the date and the SHA-256 of the file it came
-// from, with Unicode's licence notice, which has to travel with the data. A new version changes some skeletons: ship
-// it with a dated migration that recomputes users.username_skeleton in Ward and a library migration that recomputes
-// auth_users.username_skeleton.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -19,7 +7,6 @@ if (sourcePath === undefined || licensePath === undefined) {
   process.exit(1);
 }
 
-/** Each copy, and the line of its header that names the function mapping through it. */
 const COPIES = [
   { path: "../api/src/db/confusables.ts", user: "which `usernameSkeleton`\n * in `./users.ts` uses." },
   {
@@ -41,7 +28,6 @@ const version = header("Version");
 const date = header("Date");
 const sha256 = createHash("sha256").update(source).digest("hex");
 
-// A data line is `<code point> ;\t<prototype code points> ;\tMA\t# comment`.
 const mappings = [];
 for (const line of text.split("\n")) {
   const match = /^([0-9A-F]{4,6}) ;\t([0-9A-F]{4,6}(?: [0-9A-F]{4,6})*) ;\tMA\t/.exec(line);

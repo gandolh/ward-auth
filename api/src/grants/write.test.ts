@@ -7,12 +7,6 @@ import { hasGrant, listRolesInApp, SUPERUSER_ACTOR } from "../db/grants.js";
 import { freshDb, seedApps, seedUser } from "../db/test-support.js";
 import { addGrant, removeAppAccess, removeGrant } from "./write.js";
 
-/**
- * `grants/write.ts` on its own, with no HTTP anywhere — the module is
- * deliberately callable without a `FastifyRequest` so that a cutover script or a
- * future job can issue grants and have them audited identically.
- */
-
 const CONSOLE: AuditActor = {
   actorKind: "superuser",
   actorLabel: "superuser",
@@ -50,10 +44,6 @@ it("issues a grant, audits it, and stamps granted_by with the superuser sentinel
   expect(JSON.parse(row!.detail!)).toMatchObject({ session: "cs_test", role: "admin" });
 });
 
-/**
- * `granted_by` is derived from the audit actor rather than passed separately, so
- * the column and the log cannot disagree about who issued a grant.
- */
 it("stamps granted_by with an account actor's own subject", () => {
   const owner = seedUser(db, "owner");
   const result = addGrant(
@@ -71,7 +61,6 @@ it("is idempotent, echoing the original row and writing no second audit event", 
   const second = addGrant(db, CONSOLE, { subject, appSlug: "prm", role: "admin" });
 
   expect(second.created).toBe(false);
-  // The original grant's `granted_at` and `granted_by`, not this attempt's.
   expect(second.grant).toEqual(first.grant);
   expect(listAudit(db)).toHaveLength(1);
 });
@@ -83,12 +72,6 @@ it("holds several roles in one app, because a grant is a set", () => {
   expect(listRolesInApp(db, subject, "prm")).toEqual(["admin", "curator", "user"]);
 });
 
-/**
- * Roles are opaque and may contain the delimiter the audit log joins on, so the
- * two triples below encode to two distinct `target_id`s. A hand-built
- * `subject:app:role` string collapses them, and `target_id` equality is how the
- * console answers "everything that happened to this grant".
- */
 it("keeps two triples distinct when a role contains a colon", () => {
   addGrant(db, CONSOLE, { subject, appSlug: "atrium", role: "a:b" });
   const ids = listAudit(db).map((row) => row.target_id!);
@@ -102,11 +85,6 @@ it("throws a foreign-key error for a subject or a slug that does not exist", () 
   expect(listAudit(db)).toHaveLength(0);
 });
 
-/**
- * The audit row is written **inside the transaction that makes the change**, so
- * a failure to record rolls the change back. Forced here with an actor the
- * `audit_log` CHECK refuses — `actor_kind = 'account'` with a null subject.
- */
 it("rolls the grant back if its audit row cannot be written", () => {
   const broken: AuditActor = { actorKind: "account", actorSubject: null, actorLabel: "broken" };
 
@@ -148,7 +126,6 @@ it("removes every role in one app under a single audit row", () => {
   expect(result.removed).toBe(2);
   expect([...result.roles].sort()).toEqual(["admin", "user"]);
   expect(listRolesInApp(db, subject, "prm")).toEqual([]);
-  // No wildcard, in either direction: another app's grant is untouched.
   expect(listRolesInApp(db, subject, "atrium")).toEqual(["reader"]);
 
   const rows = listAudit(db);

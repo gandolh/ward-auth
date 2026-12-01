@@ -7,8 +7,6 @@ import { AlreadyLinkedError, WardSubjectTakenError, type AuthStore } from "../st
 import type { WardIdentity } from "./client.js";
 import { NoLocalPasswordError, NotLinkedError, createWardIdentities, type UsernameFor } from "./identities.js";
 
-/** The linking rules without a Ward; the flow itself is `fastify/ward.test.ts`. */
-
 function setup() {
   const accounts = createAccounts({ store: createSqliteStore(new Database(":memory:")) });
   return { accounts, identities: createWardIdentities({ accounts }) };
@@ -50,7 +48,6 @@ describe("createWardIdentities", () => {
     });
     expect((await identities.findUserBySubject("0f3a9c"))?.id).toBe("0f3a9c");
 
-    // A first Ward sign-in for that subject is that user.
     const signedIn = await identities.userForSignIn(identity({ subject: "0f3a9c" }));
     expect(signedIn).toEqual({ user, created: false });
   });
@@ -76,7 +73,6 @@ describe("createWardIdentities", () => {
   });
 
   it("suffixes a new user's name that reads the same as another user's", async () => {
-    // A capital I for l, a zero for o, a Cyrillic а for a Latin a, and an M that lower-cases to rn.
     const pairs = [
       ["alice", "AIice"],
       ["bob", "b0b"],
@@ -95,18 +91,14 @@ describe("createWardIdentities", () => {
 
   it("suffixes a name at the length limit without splitting a character", async () => {
     const { accounts, identities } = setup();
-    // 253 + 2 (one astral character, a surrogate pair) + 1 = 256 UTF-16 units.
     const long = `${"a".repeat(253)}\u{1F600}b`;
     expect(long.length).toBe(256);
     await accounts.createUser({ username: long, password: "a long local password", role: "x" });
 
-    // Cutting at 254 units would leave half of the pair, which the policy
-    // refuses; the cut falls before the whole character instead.
     const { user, created } = await identities.userForSignIn(identity({ username: long }));
     expect(created).toBe(true);
     expect(user.username).toBe(`${"a".repeat(253)}-2`);
 
-    // A cut that lands just after a space drops it.
     const spaced = `${"b".repeat(253)} cd`;
     await accounts.createUser({ username: spaced, password: "a long local password", role: "x" });
     const second = await identities.userForSignIn(identity({ subject: "s-2", username: spaced }));
@@ -130,7 +122,6 @@ describe("createWardIdentities", () => {
     expect(second.user.username).toBe("alice.smith-wi-2");
     expect(second.user.username.length).toBeLessThanOrEqual(16);
 
-    // Already linked: the hook is not asked again, and the name stays.
     const again = await identities.userForSignIn(
       identity({ username: name }),
       undefined,
@@ -150,7 +141,6 @@ describe("createWardIdentities", () => {
       undefined,
       12,
     );
-    // Cut to 12, then the trailing space the cut left is dropped.
     expect(user.username).toBe("A Name Longe");
   });
 

@@ -46,7 +46,6 @@ export function useSession(options?: HookOptions): SessionState & { refresh: () 
   return { ...state, refresh };
 }
 
-/** The shared shape of a one-shot action: pending, the last error, and a reset. */
 interface ActionState {
   pending: boolean;
   error: AuthError | null;
@@ -164,10 +163,6 @@ export function useRegister(
   const { perform, ...state } = useAction(run);
   return { ...state, register: perform };
 }
-
-// ---------------------------------------------------------------------------
-// Sign in with Ward
-// ---------------------------------------------------------------------------
 
 /**
  * The Ward result the page was loaded with (`?ward_error=` / `?ward=`), and a

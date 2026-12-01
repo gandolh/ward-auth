@@ -13,14 +13,6 @@ import { countUsers, findUserBySubject, findUserByUsername } from "../../db/user
 import { freshDb, seedApps } from "../../db/test-support.js";
 import { adminAccountsRoutes } from "./accounts.js";
 
-/**
- * `/console/accounts` — create, read, disable, re-enable, rotate a password.
- *
- * This is the surface the **owner account** is born on, so the suite asserts
- * both halves of that: a created account exists, and it can reach nothing until
- * a grant is issued for it.
- */
-
 const PASSWORD = "a-long-enough-password";
 
 let db: Database.Database;
@@ -92,11 +84,6 @@ it("answers 401 with no console session, on every route", async () => {
   expect(listAudit(db)).toHaveLength(0);
 });
 
-/**
- * A write whose browser says it came from another origin. `Sec-Fetch-Site` is
- * not `same-origin`, so the guard answers without reading the config, which
- * this suite does not set.
- */
 const FROM_ANOTHER_ORIGIN = {
   origin: "https://app.example.test",
   "sec-fetch-site": "same-site",
@@ -160,19 +147,12 @@ describe("creating an account", () => {
       disabled: false,
       disabledAt: null,
     });
-    // The hash never leaves the database.
     expect(JSON.stringify(response.json())).not.toContain("password");
 
     const row = findUserByUsername(db, "cristian")!;
     expect(row.email).toBeNull();
     await expect(verifyPassword(PASSWORD, row.password_hash)).resolves.toBe(true);
 
-    /**
-     * **Registration confers nothing.** Not even for the account that will
-     * become the owner: there is no wildcard grant and no implicit baseline on
-     * this path, so a newly created account reaches no app until someone says
-     * otherwise.
-     */
     expect(listGrantsForSubject(db, row.subject)).toEqual([]);
   });
 
@@ -218,7 +198,6 @@ describe("creating an account", () => {
     expect(countUsers(db)).toBe(1);
   });
 
-  /** Surface `PasswordPolicyError.code`, not its message. */
   it("surfaces the password policy code rather than a message", async () => {
     const short = await asConsole({
       method: "POST",
@@ -240,20 +219,8 @@ describe("creating an account", () => {
     expect(listAudit(db)).toHaveLength(0);
   });
 
-  /**
-   * Two accounts that render identically in the console's list are a way to
-   * grant the wrong person's access by clicking the wrong row, and
-   * `foldUsername` collapses case and Unicode form but not whitespace.
-   */
   it("rejects a username that cannot be read back reliably", async () => {
-    const rejected = [
-      "", // empty
-      "   ", // whitespace only, empty after the trim
-      "bad\nname", // a control character
-      "zero\u200bwidth", // a zero-width format character
-      "no\u00a0break", // a no-break space that renders as a space
-      "double  space", // two spaces render as one
-    ];
+    const rejected = ["", "   ", "bad\nname", "zero\u200bwidth", "no\u00a0break", "double  space"];
 
     for (const username of rejected) {
       const response = await asConsole({
@@ -265,7 +232,6 @@ describe("creating an account", () => {
       expect(response.json()).toEqual({ error: "invalid_request" });
     }
 
-    // A single internal space is fine — a username is what a person typed.
     const ok = await asConsole({
       method: "POST",
       url: "/console/accounts",
@@ -276,21 +242,10 @@ describe("creating an account", () => {
 });
 
 describe("disabling an account", () => {
-  /**
-   * **The acceptance criterion.** `disabled_at` alone blocks only *future*
-   * logins: the refresh token behind a live session would keep minting access
-   * tokens for thirty days. Disabling therefore revokes the refresh families in
-   * the same transaction.
-   *
-   * `GET /session` and an app's `/session-status` read this state; what is
-   * asserted here is that state — no live token remains, and every family member is
-   * revoked with reason `admin`.
-   */
   it("ends live sessions: every refresh family is revoked with reason admin", async () => {
     const subject = await createAccount();
     grantRole(db, { subject, appSlug: "prm", role: "admin", grantedBy: SUPERUSER_ACTOR });
 
-    // Two independent sessions — a laptop and a phone, say.
     const laptop = issueRefreshToken(db, subject);
     const phone = issueRefreshToken(db, subject);
     expect(listLiveTokensForSubject(db, subject)).toHaveLength(2);
@@ -307,10 +262,8 @@ describe("disabling an account", () => {
       sessionsRevoked: 2,
     });
 
-    // Nothing live is left for this subject.
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
 
-    // And every family member carries the console's reason, not a generic one.
     for (const issued of [laptop, phone]) {
       const family = listFamily(db, issued.row.family_id);
       expect(family).toHaveLength(1);
@@ -318,15 +271,9 @@ describe("disabling an account", () => {
       expect(family[0]!.revoked_reason).toBe("admin");
     }
 
-    /**
-     * And the strongest statement available at this layer:
-     * presenting the refresh token no longer buys a session. `disabled_at`
-     * alone would have left this rotating happily for thirty days.
-     */
     expect(rotateRefreshToken(db, laptop.token).status).not.toBe("rotated");
     expect(usableAccount(db, subject)).toBeUndefined();
 
-    // Grants and subject survive — a locked door, not a destroyed identity.
     expect(listGrantsForSubject(db, subject)).toHaveLength(1);
     expect(findUserBySubject(db, subject)!.disabled_at).not.toBeNull();
   });
@@ -364,7 +311,6 @@ describe("disabling an account", () => {
     expect(second.json().account.disabledAt).toBe(disabledAt);
     expect(second.json().sessionsRevoked).toBe(0);
 
-    // The second click changed nothing, so it is not an event.
     expect(listAudit(db, { action: "user.disable" })).toHaveLength(1);
   });
 
@@ -394,7 +340,6 @@ describe("re-enabling an account", () => {
       changed: true,
     });
     expect(listGrantsForSubject(db, subject)).toHaveLength(1);
-    // A revoked refresh token stays revoked. The person signs in again.
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
 
     const [row] = listAudit(db);
@@ -445,7 +390,6 @@ describe("rotating a password", () => {
       actor_label: "superuser",
       target_id: subject,
     });
-    // The new password is never audited.
     expect(audit!.detail).not.toContain("an-entirely-different-password");
   });
 
@@ -587,7 +531,6 @@ describe("deleting an account", () => {
     expect(listLiveTokensForSubject(db, subject)).toEqual([]);
     expect(usableAccount(db, subject)).toBeUndefined();
 
-    // The name is free again, and whoever takes it is someone else.
     const again = await createAccount("cristian");
     expect(again).not.toBe(subject);
     expect(listGrantsForSubject(db, again)).toEqual([]);
@@ -629,7 +572,6 @@ describe("reading accounts", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().total).toBe(2);
     expect(response.json().accounts.map((a: { username: string }) => a.username)).toEqual(["cristian", "guest"]);
-    // The stored hash is `saltHex:hashHex`; none of it reaches the wire.
     for (const username of ["cristian", "guest"]) {
       const hash = findUserByUsername(db, username)!.password_hash;
       expect(JSON.stringify(response.json())).not.toContain(hash);
@@ -657,11 +599,6 @@ describe("reading accounts", () => {
   });
 });
 
-/**
- * The route's input is checked by its schema now, not by hand; a request that
- * fails it gets exactly the body the hand-written check sent, with no issue
- * list.
- */
 it("answers a malformed query, parameter or body with exactly the old 400 body", async () => {
   for (const init of [
     { method: "GET", url: "/console/accounts?limit=0" },

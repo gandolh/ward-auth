@@ -4,30 +4,6 @@ import { calculateJwkThumbprint } from "jose";
 
 import { oidcClientOf, type AppRow, type OidcClientRegistration } from "../db/apps.js";
 
-/**
- * Apps as OpenID Connect clients.
- *
- * `client_id` is the app's slug. An app is a client once it has at least one
- * redirect URI **and** a public key; until then the provider answers
- * `invalid_client` for it, which is the right answer for an app that has not
- * been set up.
- *
- * ## How a client authenticates: `private_key_jwt`, and nothing else
- *
- * Settled 2026-10-13 in decisions-oidc.md. The app holds an Ed25519 private key
- * in its own environment and signs a short client assertion with it; Ward holds
- * only the public JWK. Ward therefore stores no app secret at all — the same
- * property the retired per-app keys bought by storing a sha256
- * (decisions-app-keys.md), but without a shared value to hash.
- * `client_secret_basic` would need the plaintext secret on Ward's side, which
- * is what that design refused.
- *
- * Everything the provider could negotiate is pinned instead: one grant type,
- * one response type, one auth method, one algorithm. A client row cannot ask
- * for anything else, because none of this is stored per app.
- */
-
-/** The ID token signature algorithm: EdDSA over Ward's Ed25519 key. */
 export const CLIENT_ALG = "EdDSA";
 
 /**
@@ -41,15 +17,10 @@ export const CLIENT_ALG = "EdDSA";
  */
 export const CLIENT_ASSERTION_ALGS: ("EdDSA" | "Ed25519")[] = ["EdDSA", "Ed25519"];
 
-/** Bounds for the console. Generous for dev + production + a spare. */
 export const MAX_URIS = 10;
 export const MAX_URI_LENGTH = 512;
 export const MAX_CLIENT_KEYS = 4;
 
-/**
- * The metadata `oidc-provider` sees for an app, or `undefined` when the app
- * is not (yet) a client.
- */
 export function clientMetadataFor(row: AppRow): Record<string, unknown> | undefined {
   const client = oidcClientOf(row);
   if (client.redirectUris.length === 0 || client.jwks === null || client.jwks.keys.length === 0) {
@@ -72,14 +43,6 @@ export function clientMetadataFor(row: AppRow): Record<string, unknown> | undefi
 export type ClientRegistrationError =
   "invalid_redirect_uri" | "invalid_post_logout_redirect_uri" | "invalid_client_key" | "private_key_not_public";
 
-/**
- * Validate one list of redirect URIs from the console.
- *
- * Absolute `https:` URLs, or `http:` on a loopback host for a dev server, with
- * no fragment. The provider compares a presented `redirect_uri` against this
- * list as an exact string, so normalising here would only hide a mismatch the
- * app would hit later; a value is refused rather than rewritten.
- */
 export function validRedirectUris(value: readonly string[]): boolean {
   if (value.length > MAX_URIS) return false;
   return value.every((uri) => {
@@ -97,32 +60,11 @@ export function validRedirectUris(value: readonly string[]): boolean {
   });
 }
 
-/**
- * `localhost`, `[::1]`, or an IPv4 literal in 127.0.0.0/8. `URL` has already
- * lower-cased the host and normalised IPv4 forms (`127.1`, `0x7f.0.0.1`) to
- * dotted quads; a name that merely starts with `127.` (`127.evil.example`) is
- * a public host and refused.
- */
 function isLoopback(hostname: string): boolean {
   if (hostname === "localhost" || hostname === "[::1]") return true;
   return isIP(hostname) === 4 && hostname.split(".")[0] === "127";
 }
 
-/**
- * Turn what the operator pasted — one public JWK, or a JWK Set — into the key
- * set Ward stores, or say why not.
- *
- * Each key must be a **public** Ed25519 key. A key carrying `d` is a private
- * key pasted by mistake, and is refused with its own error rather than quietly
- * stripped: whoever pasted it has just put the app's credential somewhere it
- * should not be, and needs to be told so they can make a new one.
- *
- * Stored keys are rebuilt from an allowlist of members (`kty`, `crv`, `x`,
- * `kid`, `use`), the same discipline `tokens/keys.ts` applies to Ward's own
- * published key. An `alg` on the way in must name Ed25519 but is not kept (see
- * `CLIENT_ASSERTION_ALGS`). A missing `kid` becomes the key's RFC 7638 thumbprint, so
- * the app's assertion header and Ward's stored key can always be matched.
- */
 export async function parseClientJwks(
   input: unknown,
 ): Promise<{ keys: Record<string, unknown>[] } | ClientRegistrationError> {
@@ -143,7 +85,6 @@ export async function parseClientJwks(
     if ("d" in jwk) return "private_key_not_public";
     if (jwk["kty"] !== "OKP" || jwk["crv"] !== "Ed25519") return "invalid_client_key";
     const x = jwk["x"];
-    // An Ed25519 public key is 32 bytes: 43 base64url characters, unpadded.
     if (typeof x !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(x)) return "invalid_client_key";
     if (jwk["alg"] !== undefined && !(CLIENT_ASSERTION_ALGS as string[]).includes(String(jwk["alg"]))) {
       return "invalid_client_key";
@@ -163,7 +104,6 @@ export async function parseClientJwks(
   return { keys };
 }
 
-/** Validate and assemble a whole registration from the console's request body. */
 export async function parseClientRegistration(body: {
   redirectUris: string[];
   postLogoutRedirectUris: string[];

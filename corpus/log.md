@@ -792,3 +792,7 @@ beyond the pages' HTML. `npm run check` 1421 tests; shots at 1280 and 390.
 ## [2026-11-20] maintenance | The redesign's board page copied into the repo
 
 The estate redesign board is a private canvas, so `design/estate-redesign/` now holds a copy of this app's page on it and the build behind it: the directions, the judges' and the controller's rulings, the critique, the token hand-off, the board's notes, the owner's decisions, the proposed screens (as HTML with renders, or as the board's own artboard sources), and today's shots from before the redesign. It is the design record of brief 07, which built it; its README says what each file is. Prettier and the Docker build skip the folder.
+
+## [2026-12-01] brief | Brief 10: Find the AI tells in Ward's UI text
+
+Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/todo/10-find-the-ai-tells-in-the-ui-text.md](briefs/todo/10-find-the-ai-tells-in-the-ui-text.md).

@@ -5,7 +5,7 @@ and its own login page, and offers "Sign in with Ward" as a second way in. Ward 
 Connect provider behind that button, and a grant per app decides who may use it.
 
 <p align="center">
-  <img src="docs/images/sign-in.webp" width="100%" alt="Ward's login page, headed 'Continue to Atrium' because the visitor came from Atrium, with Username and Password fields and a Sign in button">
+  <img src="docs/images/sign-in.webp" width="100%" alt="Ward's login page, headed 'Continue to Atrium' because the visitor came from Atrium's Sign in with Ward button, with a line saying they go straight back to the app, Username and Password fields on one card, a Sign in button and a Back to Atrium link">
 </p>
 
 **Status:** Personal project, in production since 2026-10-04. Since the release of 2026-10-22
@@ -13,12 +13,15 @@ it runs on a host of its own, `ward.<domain>`; before that it was at `/ward/` on
 production site. Since 2026-10-13 it is an OIDC provider: atrium, newspapper, public-resource-map,
 sports-app and shelfmark offer "Sign in with Ward" beside their own login, and satchel and almanac
 are registered for local development. The GitHub repo is `<owner>/ward-auth` and the folder is
-still called `wzd_auth`; the service is Ward ([why](corpus/wiki/overview.md#naming)).
+still called `wzd_auth`; the service is Ward ([why](corpus/wiki/overview.md#naming)). The redesign
+of 2026-11-13, the "Continue as" chooser and the restyled server pages are built but not deployed,
+so production still shows the older pages. The images show `main` on 2026-12-07.
 
 ## What it does
 
 - Runs an OpenID Connect provider (authorization code with PKCE). An app's "Sign in with Ward"
-  button sends the person to Ward's login page, and Ward sends them back with an ID token. Apps
+  button sends the person to Ward's login page, and Ward sends them back with an ID token. Someone
+  already signed in to Ward is asked to continue as that account or use another. Apps
   authenticate as clients with `private_key_jwt`; Ward stores only their public keys.
 - Decides who may use each app's button with grants: an account, an app, a role. The role only
   seeds a new user's first role; after that the app owns it.
@@ -37,12 +40,12 @@ replaced are in [corpus/wiki/decisions-oidc.md](corpus/wiki/decisions-oidc.md).
 
 The account page shows a signed-in person who they are and which apps they can reach.
 
-![Ward's account page for atrium-tester: username, account id, no email on record, and one grant, the user role in Atrium](docs/images/account.webp)
+![Ward's account page for atrium-tester: the username, account id and no email on record beside What you can reach, with one grant, the user role in Atrium, and the change-password form](docs/images/account.webp)
 
 The admin console's app list, on a local copy of Ward. The console only accepts a break-glass login
 set in Ward's environment; no account, not even the owner's, can reach it.
 
-![Ward console on the Apps page of a local copy, captured on 2026-10-27: almanac, atrium, newspapper, prm, satchel, shelfmark and sports-app, all closed to public registration](docs/images/console-apps.webp)
+![Ward console on the Apps page of a local copy, captured on 2026-12-07: under a striped break-glass bar, the eleven apps the local seed registers, from almanac to wicket, all closed to public registration](docs/images/console-apps.webp)
 
 ## How it works
 

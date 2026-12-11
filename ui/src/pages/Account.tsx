@@ -149,8 +149,8 @@ function SignedIn({
       {unverified && (
         <div className="max-w-[40rem]">
           <Notice tone="info">
-            Your email address isn't confirmed. Nothing is blocked by that — confirming an address doesn't unlock
-            anything in Ward — but the confirmation link only lasts 24 hours and Ward can't send a new one.
+            Your email address isn't confirmed. Nothing is blocked by that. Confirming an address doesn't unlock
+            anything in Ward. The confirmation link only lasts 24 hours and Ward can't send a new one.
           </Notice>
         </div>
       )}
@@ -294,13 +294,13 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
         <>
           {done && (
             <Notice tone="info" live="assertive">
-              Password changed. This browser is still signed in — Ward gave it a fresh session just now. The one it had
-              a moment ago, and every other device signed in as you, has been ended.
+              Password changed. This browser is still signed in. Ward gave it a fresh session just now. The one it had a
+              moment ago, and every other device signed in as you, has been ended.
             </Notice>
           )}
           {lockedOut && (
             <Notice tone="wait">
-              Too many attempts at changing your password. This is a separate limit from signing in — it doesn't affect
+              Too many attempts at changing your password. This is a separate limit from signing in. It doesn't affect
               that. Try again in <strong>{formatWait(waitLeft)}</strong>.
             </Notice>
           )}

@@ -153,8 +153,8 @@ export function OidcClientPanel({
             }}
           />
           <span className={look.fieldHint}>
-            The JSON line from <Id>npm run oidc-client-key --workspace=api -- {app.slug}</Id>. To rotate, paste a set —{" "}
-            <Id>{'{"keys":[old, new]}'}</Id> — deploy the new key, then remove the old one. Empty removes every key and
+            The JSON line from <Id>npm run oidc-client-key --workspace=api -- {app.slug}</Id>. To rotate, paste a set{" "}
+            <Id>{'{"keys":[old, new]}'}</Id>, deploy the new key, then remove the old one. Empty removes every key and
             stops this app signing anyone in with Ward.
           </span>
           {keysError === undefined ? null : <span className={look.fieldError}>{keysError}</span>}

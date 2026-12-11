@@ -119,7 +119,7 @@ function AppBody({
 
       <Panel
         title="Name"
-        note="The display name only. The slug is permanent: it is what grants, access tokens and every audit row for this app are keyed on."
+        note="The display name only. The slug is permanent. Grants, access tokens and every audit row for this app are keyed on it."
       >
         <form
           className={look.form}
@@ -218,7 +218,7 @@ function AppBody({
               required
               disabled={writer.busy}
               placeholder="reader"
-              hint="Ward will not open an app without one, in the same request. Free text — Ward never interprets a role."
+              hint="Ward will not open an app without one, in the same request. Free text. Ward never interprets a role."
             />
             <div className={look.actions}>
               <button
@@ -242,7 +242,7 @@ function AppBody({
         {grants.length === 0 ? (
           <Empty title="Nobody">
             <p>
-              No account holds a grant in <span className={look.id}>{app.slug}</span>, so nobody can use it — not even
+              No account holds a grant in <span className={look.id}>{app.slug}</span>, so nobody can use it, not even
               the owner account. For a newly registered app that is the expected state, not a fault.
             </p>
             <p>Issue grants from each account&rsquo;s page.</p>
@@ -291,7 +291,7 @@ function AppBody({
       <Panel
         title="Remove this app"
         tone="danger"
-        note="Deleting an app removes every grant for it — and every service key — in the same write. It is the one action on this console that silently removes rows you did not name — the audit row records how many went, and that count is the only trace they existed."
+        note="Removing an app removes every grant for it and every service key in the same write. It is the one action on this console that silently removes rows you did not name. The audit row records how many went, and that count is the only trace they existed."
       >
         <div className={look.actions}>
           <button
@@ -334,7 +334,7 @@ function AppBody({
           automatically.
         </p>
         <p>
-          This is the only setting in Ward that exposes an anonymous write surface on the public internet. It writes an{" "}
+          This is the only setting in Ward that lets anyone on the internet create accounts. It writes an{" "}
           <span className={look.id}>app.registration</span> audit row, which is the row to look for when asking who
           opened an app.
         </p>
@@ -366,7 +366,7 @@ function AppBody({
         <p>
           No new accounts can be self-created for this app. The baseline role{" "}
           <span className={look.id}>{app.baselineRole ?? "none"}</span> is cleared, so reopening later has to name one
-          again — a reopen must not inherit an answer nobody re-checked.
+          again. A reopen must not inherit an answer nobody re-checked.
         </p>
         <p>
           The {plural(grants.length, "person", "people")} already holding a grant here keep it. Closing registration
@@ -393,11 +393,11 @@ function AppBody({
         }}
       >
         <p>
-          {plural(grantCount, "grant", "grants")} will be deleted along with the app, and everyone holding one loses
+          {plural(grantCount, "grant", "grants")} will be removed along with the app, and everyone holding one loses
           access to it. Ward keeps no copy of which roles they were.
         </p>
         <p>
-          Re-registering the same slug afterwards creates an app that nobody can reach: the grants do not come back.
+          Re-registering the same slug afterwards creates an app that nobody can reach. The grants do not come back.
         </p>
       </Confirm>
     </>

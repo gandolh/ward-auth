@@ -343,7 +343,7 @@ function verifyPage(outcome: VerifyOutcome): string {
     expired_token: {
       title: "Link expired",
       message:
-        "This confirmation link has expired. Sign in and ask for a new one — your account " +
+        "This confirmation link has expired. Sign in. Ward cannot send a new one yet. Your account " +
         "still works, the address is just not confirmed yet.",
     },
     invalid_token: {

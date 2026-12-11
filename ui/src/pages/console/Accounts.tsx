@@ -204,7 +204,7 @@ function NewAccountForm({ onCreated }: { onCreated: () => void }): React.JSX.Ele
     <section className={look.panel}>
       <h2>New account</h2>
       <p className={look.panelNote}>
-        A username and a password. <strong>No email address</strong> — Ward collects one only on public
+        A username and a password. <strong>No email address.</strong> Ward collects one only on public
         self-registration, so an account created here has no reset link. If the password is forgotten, rotate it from
         the account&rsquo;s own page and tell the person out of band.
       </p>
@@ -246,7 +246,7 @@ function NewAccountForm({ onCreated }: { onCreated: () => void }): React.JSX.Ele
           autoComplete="new-password"
           required
           disabled={writer.busy}
-          hint="At least 8 characters. It is never shown again — pass it on before you leave this page."
+          hint="At least 8 characters. It is never shown again. Pass it on before you leave this page."
         />
         <TextField
           label="Password again"

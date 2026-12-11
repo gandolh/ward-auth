@@ -46,6 +46,8 @@ describe("verificationMail", () => {
   it("says the link is single-use, and that ignoring it is a complete response", () => {
     expect(mail.text).toContain("works once");
     expect(mail.text).toContain("you can ignore this message");
+    expect(mail.text).toMatch(/^Sent by Ward, the sign-in service for /m);
+    expect(mail.text).not.toContain("—");
   });
 
   it("agrees on singular and plural hours", () => {

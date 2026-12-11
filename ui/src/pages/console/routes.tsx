@@ -18,7 +18,7 @@ import * as look from "./looks.js";
 const TICK_MS = 10_000;
 
 const IDLE_TIMEOUT_MESSAGE =
-  "The console session ended — it idled out, hit its four-hour ceiling, or Ward was restarted. Sign in again.";
+  "The console session ended. It idled out, hit its four-hour ceiling, or Ward was restarted. Sign in again.";
 
 export function ConsoleRoutes(): React.JSX.Element {
   const location = useLocation();

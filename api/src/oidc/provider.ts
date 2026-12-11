@@ -161,7 +161,7 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
         `<p>Go back to the app and start again. If it keeps happening, the app's
   sign-in settings at Ward need a look.</p>
   <p><code>${escapeHtml(out.error)}</code>${
-    out.error_description === undefined ? "" : ` — ${escapeHtml(out.error_description)}`
+    out.error_description === undefined ? "" : `: ${escapeHtml(out.error_description)}`
   }</p>`,
       );
     },

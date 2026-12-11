@@ -83,7 +83,7 @@ export function AuditScreen(): React.JSX.Element {
 
       <p className={look.lede}>
         Every change of authority in the estate, newest first, and every use of this console&rsquo;s credential. A no-op
-        writes no row here — a duplicate grant, a second disable, a form resubmitted unchanged — deliberately, so that
+        writes no row here: a duplicate grant, a second disable or a form resubmitted unchanged. On purpose, so that
         mis-clicks do not bury the rows that matter.
       </p>
 
@@ -121,7 +121,7 @@ export function AuditScreen(): React.JSX.Element {
           autoComplete="off"
           spellCheck={false}
           opaque
-          placeholder="cristian, or superuser"
+          placeholder="alex, or superuser"
         />
         <p className={look.field}>
           <label htmlFor="wc-audit-target-kind" className={look.fieldLabel}>
@@ -197,8 +197,8 @@ export function AuditScreen(): React.JSX.Element {
 
       <p className={look.lede}>
         Actor name and target are matched exactly. An actor name is a username, or the literal{" "}
-        <span className={look.id}>superuser</span> for anything done from this console — which is also why the actor
-        filter offers a kind: a console mutation carries no subject to match on.
+        <span className={look.id}>superuser</span> for anything done from this console. That is also why the actor
+        filter offers a kind. A console mutation carries no subject to match on.
       </p>
 
       {result.state === "loading" ? <p className={look.lede}>Reading the log…</p> : null}
@@ -213,8 +213,8 @@ export function AuditScreen(): React.JSX.Element {
         result.data.entries.length === 0 ? (
           <Empty title="No matching events">
             <p>
-              Nothing in the log matches those filters. An empty result is a real answer here — a no-op writes no row,
-              so an action an operator attempted twice appears once.
+              Nothing in the log matches those filters. An empty result is a real answer here. A no-op writes no row, so
+              an action an operator attempted twice appears once.
             </p>
           </Empty>
         ) : (
@@ -318,7 +318,7 @@ function AuditRow({ entry }: { entry: AuditRowView }): React.JSX.Element {
       <td>
         {entry.targetId === null ? (
           <span className={look.state} data-state="none">
-            —
+            none
           </span>
         ) : grant === undefined ? (
           <span className={look.id}>{entry.targetId}</span>

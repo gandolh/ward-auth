@@ -196,7 +196,7 @@ export class ConsoleApiError extends Error {
 export function describeConsoleError(status: number, code: string): string {
   switch (code) {
     case "app_exists":
-      return "That slug is already registered. Slugs are permanent — pick another.";
+      return "That slug is already registered. Slugs are permanent. Pick another.";
     case "app_not_found":
       return "No app is registered under that slug.";
     case "baseline_role_required":
@@ -211,7 +211,7 @@ export function describeConsoleError(status: number, code: string): string {
     case "invalid_client_key":
       return "That is not a public Ed25519 JWK. Paste the JSON line `npm run oidc-client-key` printed.";
     case "private_key_not_public":
-      return 'That key includes its private part ("d"). Ward must never hold it: treat the key as leaked, generate a new pair, and paste only the public line.';
+      return 'That key includes its private part ("d"). Ward must never hold it. Treat the key as leaked, generate a new pair, and paste only the public line.';
 
     case "grant_target_missing":
       return "The account or the app was removed while the grant was being written. Reload and check both ends.";

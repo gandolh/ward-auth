@@ -416,6 +416,21 @@ describe("the file transport, end to end, with no SMTP credentials", () => {
     expect(mod.users.findUserBySubject(db, subject)!.email_verified).toBe(0);
   });
 
+  it("tells a browser an expired link is not replaceable yet", async () => {
+    const subject = (await register(goodBody())).json().subject as string;
+    const stale = mod.verification.issueEmailVerification(db, {
+      subject,
+      email: "alice@example.com",
+      now: new Date(Date.now() - 25 * 60 * 60 * 1000),
+    });
+
+    const page = await follow(`${ORIGIN}/verify?token=${stale.token}`, { accept: "text/html" });
+
+    expect(page.statusCode).toBe(400);
+    expect(page.body).toContain("Ward cannot send a new one yet.");
+    expect(page.body).not.toContain("ask for a new one");
+  });
+
   it("refuses a token that is not one at all", async () => {
     for (const query of ["", "?token=", "?token=nope", `?token=${"z".repeat(64)}`]) {
       const response = await app.inject({ method: "GET", url: `/verify${query}` });

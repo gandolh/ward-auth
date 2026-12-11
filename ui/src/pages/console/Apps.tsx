@@ -35,8 +35,8 @@ export function AppsScreen(): React.JSX.Element {
 
         <p className={look.lede}>
           An app has to be registered here before a grant can name it. Registering one takes no deploy, and a new app
-          arrives closed to strangers and reachable by nobody — including the owner account — until grants are issued
-          for it.
+          arrives closed to strangers and reachable by nobody, including the owner account, until grants are issued for
+          it.
         </p>
 
         <Collapsible.Panel>
@@ -65,7 +65,7 @@ export function AppsScreen(): React.JSX.Element {
               Ward knows of no apps, so no grant can be issued for anything and the estate has no security boundary to
               configure yet.
             </p>
-            <p>Register the estate&rsquo;s apps here — one row each, slug and name.</p>
+            <p>Register the estate&rsquo;s apps here, one row each, slug and name.</p>
           </Empty>
         ) : (
           <AppTable apps={result.data} basePath={basePath} />
@@ -180,7 +180,7 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
     <section className={look.panel}>
       <h2>Register an app</h2>
       <p className={look.panelNote}>
-        The slug is what grants, tokens and the audit log name this app by, and it is permanent — renaming later changes
+        The slug is what grants, tokens and the audit log name this app by, and it is permanent. Renaming later changes
         the display name only. Keep it to lower-case letters, digits and single hyphens.
       </p>
 
@@ -202,7 +202,7 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
           required
           disabled={writer.busy}
           placeholder="public-resource-map"
-          hint="Permanent. It appears in six apps' configuration and in every audit row for this app."
+          hint="Permanent. It appears in the app's configuration and in every audit row for this app."
         />
         <TextField
           label="Display name"
@@ -228,7 +228,7 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
             }}
           />
           <label htmlFor="wc-new-app-open">
-            Open this app to public registration — anyone on the internet may create an account for it without an
+            Open this app to public registration. Anyone on the internet may create an account for it without an
             invitation.
           </label>
         </p>
@@ -245,7 +245,7 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
             required
             disabled={writer.busy}
             placeholder="reader"
-            hint="Required: Ward will not open an app without being told what signing up confers. Free text — Ward never interprets a role."
+            hint="Required: Ward will not open an app without being told what signing up confers. Free text. Ward never interprets a role."
           />
         ) : null}
 
@@ -280,9 +280,9 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
           automatically.
         </p>
         <p>
-          This is the only setting in Ward that exposes an anonymous write surface. It can be closed again from the
-          app&rsquo;s page, which also clears the baseline role — closing it stops new strangers arriving and does not
-          evict the ones already inside.
+          This is the only Ward setting that lets strangers create accounts. It can be closed again from the app&rsquo;s
+          page, which also clears the baseline role. Closing it stops new strangers arriving and does not evict the ones
+          already inside.
         </p>
       </Confirm>
     </section>

@@ -118,7 +118,7 @@ function AccountBody({
       </div>
 
       <p className={look.lede}>
-        Subject <span className={look.id}>{account.subject}</span> — the value that appears in this account&rsquo;s
+        Subject <span className={look.id}>{account.subject}</span>, the value that appears in this account&rsquo;s
         access tokens and in every grant row below. Created {formatWhen(account.createdAt)}.
         {account.email === null
           ? " No email address: this account was created from the console, so it has no reset link."
@@ -222,8 +222,8 @@ function AccountBody({
         tone={account.disabled ? undefined : "danger"}
         note={
           account.disabled
-            ? "Re-enabling restores the grants exactly as they are above — they were never touched. It does not bring the revoked sessions back; the person signs in again."
-            : "Disabling locks the account and revokes its live sessions in the same write, so the sessions genuinely end rather than only future sign-ins being blocked. The grants survive, so a later re-enable restores exactly what is above."
+            ? "Re-enabling restores the grants exactly as they are above. They were never touched. It does not bring the revoked sessions back; the person signs in again."
+            : "Disabling locks the account and revokes its live sessions in the same write, so the sessions end now, and future sign-ins are blocked too. The grants survive, so a later re-enable restores exactly what is above."
         }
       >
         <div className={look.actions}>
@@ -359,7 +359,7 @@ function AccountBody({
       >
         <p>
           From now on the person signs in to Ward as <strong>{pending.kind === "rename" ? pending.to : ""}</strong>, and
-          the old name stops working. Tell them: Ward has no way to.
+          the old name stops working. Tell them. Ward cannot.
         </p>
         <p>
           The subject, the {plural(grants.length, "grant", "grants")} and the{" "}
@@ -421,11 +421,10 @@ function AccountBody({
       >
         <p>
           The account&rsquo;s password will be replaced and its {plural(liveSessions, "live session", "live sessions")}{" "}
-          revoked, because a rotation that leaves a thirty-day refresh token alive has not achieved the thing it was
-          performed for.
+          revoked, because a rotation that leaves a thirty-day refresh token alive would not do its job.
         </p>
         <p>
-          Ward will not show the new password again. Pass it on before you leave this page — there is no reset link for
+          Ward will not show the new password again. Pass it on before you leave this page. There is no reset link for
           an account created in this console.
         </p>
       </Confirm>
@@ -512,7 +511,7 @@ function SessionsPanel({
   return (
     <Panel
       title="Sessions"
-      note="Ward keeps no device name and no address for a live session — refresh_tokens has no such column — so a family id below is the only handle it has. What's shown as issued is the last refresh, not the original sign-in."
+      note="Ward keeps no device name or address for a live session, because refresh_tokens has no such column. A family id below is the only handle. What's shown as issued is the last refresh, not the original sign-in."
     >
       {writer.error === undefined ? null : (
         <Alert tone="error" title="The session was not ended" takeFocus>
@@ -607,7 +606,7 @@ function SessionsPanel({
         }}
       >
         <p>
-          The device on this session is signed out the next time it tries to refresh its access token — within about
+          The device on this session is signed out the next time it tries to refresh its access token, within about
           fifteen minutes if it is in active use.
         </p>
       </Confirm>
@@ -626,7 +625,7 @@ function SessionsPanel({
       >
         <p>
           Every live session ends in one call. The account&rsquo;s grants, password and email are untouched, and it can
-          sign in again immediately — this is the whole difference from disabling it.
+          sign in again immediately. That is the difference from disabling it.
         </p>
       </Confirm>
     </Panel>
@@ -692,7 +691,7 @@ function AccessPanel({
     <Panel
       title="Access"
       focusKey={FOCUS.access}
-      note="A grant is the estate's actual security boundary: this account can use exactly the apps listed here, as exactly these roles, and nothing else. There is no wildcard — even the owner account holds one explicit row per app."
+      note="A grant is the estate's actual security boundary: this account can use exactly the apps listed here, as exactly these roles, and nothing else. There is no wildcard. Even the owner account holds one explicit row per app."
     >
       {writer.error === undefined ? null : (
         <Alert tone="error" title="The grant was not written" takeFocus>
@@ -704,7 +703,7 @@ function AccessPanel({
         <Empty title="No grants">
           <p>
             This account holds no grants, so it can sign in to Ward and reach <strong>none</strong> of the
-            estate&rsquo;s apps. <em>This is the default for every new account</em> — it is not a page that failed to
+            estate&rsquo;s apps. <em>This is the default for every new account.</em> It is not a page that failed to
             load.
           </p>
           <p>Issue one below. Access begins the moment the row exists; nothing needs a deploy.</p>
@@ -778,7 +777,7 @@ function AccessPanel({
             <option value="">Choose an app…</option>
             {apps.map((app) => (
               <option key={app.slug} value={app.slug}>
-                {app.slug} — {app.name}
+                {app.slug}, {app.name}
               </option>
             ))}
           </select>
@@ -814,8 +813,8 @@ function AccessPanel({
 
       <p className={look.panelNote}>
         The role is free text and the suggestions are only the roles already in use in the app you pick. Ward never
-        interprets a role, so there is no list of known ones to choose from — a picker here would quietly become a
-        schema Ward deliberately does not have.
+        interprets a role, so there is no list of known ones to choose from. A picker here would become a schema Ward
+        deliberately does not have.
       </p>
     </Panel>
   );

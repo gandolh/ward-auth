@@ -18,7 +18,7 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
     severity: "benign",
     label: "Refresh raced",
     explanation:
-      "Two tabs refreshed at the same moment. The loser presented a token the winner had just spent. The session survived and nothing was revoked — this is not a theft signal.",
+      "Two tabs refreshed at the same moment. The loser presented a token the winner had just spent. The session survived and nothing was revoked. This is not a theft signal.",
   },
 
   "session.login": { severity: "benign", label: "Signed in", explanation: "" },
@@ -32,7 +32,7 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
   "session.refresh_denied": {
     severity: "notice",
     label: "Refresh refused",
-    explanation: "A refresh token was rejected — expired, revoked, or never issued.",
+    explanation: "A refresh token was rejected: expired, revoked, or never issued.",
   },
   "session.revoke": {
     severity: "authority",
@@ -43,13 +43,13 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
     severity: "authority",
     label: "All sessions ended",
     explanation:
-      "Every live session for the account was ended in one call from the console. The account itself — its grants, password and email — was untouched.",
+      "Every live session for the account was ended in one call from the console. The account, its grants, password and email were untouched.",
   },
   "session.revoke_others": {
     severity: "authority",
     label: "Other sessions signed out",
     explanation:
-      "The account holder ended every session but the one they used to do it — the self-service response to a suspected stolen session.",
+      "The account holder ended every session but the one they used to do it, as a self-service response to a suspected stolen session.",
   },
 
   "console.login": {
@@ -62,7 +62,7 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
     severity: "notice",
     label: "Console sign-in refused",
     explanation:
-      "A console credential was refused. The submitted username is deliberately not recorded — there is only one, and a username field is where a mistyped password lands.",
+      "A console credential was refused. The submitted username is deliberately not recorded. There is only one, and a username field is where a mistyped password lands.",
   },
   "console.logout": { severity: "benign", label: "Console closed", explanation: "" },
 
@@ -121,7 +121,7 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
     severity: "notice",
     label: "Password change refused",
     explanation:
-      "The account holder tried to change their own password but gave the wrong current one. One wrong guess is not a theft signal by itself — a run of them against one account is worth a second look.",
+      "The account holder tried to change their own password but gave the wrong current one. One wrong guess is not a theft signal by itself. A run of them against one account is worth a second look.",
   },
   "app.create": {
     severity: "authority",

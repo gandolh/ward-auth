@@ -21,7 +21,7 @@ function messageFor(code: WardErrorCode): string {
     case "password_too_short":
       return "Passwords need at least 8 characters.";
     case "password_too_long":
-      return "That password is too long. Use fewer than 1024 characters.";
+      return "That password is too long. Use 1024 characters or fewer.";
     case "invalid_request":
       return "Check the form: a username with no unusual spacing, and a real email address.";
     case "unreachable":
@@ -81,7 +81,7 @@ export function Register(): React.JSX.Element {
     return (
       <Threshold
         heading="Which app?"
-        lede="Signing up happens at an app, not at Ward — an account carries that app's starting role and nothing else. Start from the app you want to join and it will send you back here."
+        lede="Signing up happens at an app, not at Ward. An account carries that app's starting role and nothing else. Start from the app you want to join and it will send you back here."
       >
         <p className={prose}>
           <Link className={link} to="/login">
@@ -118,7 +118,7 @@ export function Register(): React.JSX.Element {
           </Notice>
         ) : (
           <Notice tone="wait">
-            Your account is ready, but the confirmation email didn't go out. Nothing is blocked by that — sign in and
+            Your account is ready, but the confirmation email didn't go out. Nothing is blocked by that. Sign in and
             carry on.
           </Notice>
         )}
@@ -137,8 +137,8 @@ export function Register(): React.JSX.Element {
         heading={<>{name} isn't taking signups</>}
         lede={
           <>
-            Accounts for {name} are handed out by whoever runs the estate rather than created here. Ask them for one —
-            and if you already have an account, it works everywhere.
+            Accounts for {name} are handed out by whoever runs the estate rather than created here. Ask them for one. If
+            you already have an account, it works everywhere.
           </>
         }
       >

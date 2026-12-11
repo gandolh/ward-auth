@@ -125,7 +125,7 @@ export function ConsoleLogin({
             <dt>Every attempt is recorded</dt>
             <dd>
               Successes and failures both land in the audit log. Since the credential cannot be revoked, that log is the
-              only observability it has — which is why this console renders it.
+              only observability it has, which is why this console renders it.
             </dd>
 
             <dt>Day-to-day work belongs elsewhere</dt>

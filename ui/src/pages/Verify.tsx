@@ -42,7 +42,7 @@ export function Verify(): React.JSX.Element {
     return (
       <Threshold
         heading="Email confirmed"
-        lede="That's your address confirmed. Nothing else to do here — sign in and carry on."
+        lede="That's your address confirmed. Nothing else to do here. Sign in and carry on."
         footer={
           <Link className={footLink} to="/login">
             Sign in
@@ -56,7 +56,7 @@ export function Verify(): React.JSX.Element {
     return (
       <Threshold
         heading="The link expired"
-        lede="Confirmation links last 24 hours and this one is past that. Your account still works exactly as before — confirming an address doesn't unlock anything, so nothing is waiting on it."
+        lede="Confirmation links last 24 hours and this one is past that. Your account still works exactly as before. Confirming an address doesn't unlock anything, so nothing is waiting on it."
         footer={
           <Link className={footLink} to="/login">
             Sign in
@@ -83,7 +83,7 @@ export function Verify(): React.JSX.Element {
   return (
     <Threshold
       heading="That link doesn't work"
-      lede="Most likely it's already been used, in which case your address is confirmed and there's nothing left to do. Otherwise check it was copied in full — they're long."
+      lede="Most likely it's already been used, in which case your address is confirmed and there's nothing left to do. Otherwise check it was copied in full. They're long."
       footer={
         <Link className={footLink} to="/login">
           Sign in

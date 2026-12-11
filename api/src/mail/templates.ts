@@ -37,7 +37,7 @@ export function verificationMail(params: VerificationMailParams): OutgoingMail {
       `unconfirmed address is not used for anything, and nobody can sign in as`,
       `you without your password.`,
       ``,
-      `— sent by Ward, the sign-in service for gandolh.ro`,
+      `Sent by Ward, the sign-in service for gandolh.ro`,
       ``,
     ].join("\n"),
   };

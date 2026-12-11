@@ -808,3 +808,7 @@ Research only. `wiki/ai-tells.md` presents what an unslop pass would change (62 
 ## [2026-12-11] done | Brief 11: Unslop Ward's UI text
 
 Applied the todo's rows to the UI text, the server-rendered pages and the mail, with the four small slips; the owner calls took the page's recommendations, so error bodies and the library stayed. Two new tests. Ready for deploy with `node cli.ts ward all`. See [briefs/done/11-unslop-the-ui-text.md](briefs/done/11-unslop-the-ui-text.md).
+
+## [2026-12-11] done | Brief 12: dependency install scripts run only when approved
+
+6d3fd83. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: denied `@swc/core`, `better-sqlite3`, `core-js`, `esbuild`. Moving from house-style 1.3.0 also brought in rule 14 (a bare `theme` storage key is an error), so the choice is now kept under `ward.theme`; an older bare `theme` value is carried over once, in the store, the boot script and the server-rendered pages. See [the brief](briefs/done/12-house-style-1-7-0-install-scripts-run-only-when-approved.md).

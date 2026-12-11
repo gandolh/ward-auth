@@ -463,7 +463,7 @@ describe("the file transport, end to end, with no SMTP credentials", () => {
     expect(page.body).toContain("<title>Email confirmed</title>");
     expect(page.body).toContain('<meta name="referrer" content="no-referrer">');
     expect(page.body).toContain('<meta name="color-scheme" content="light">');
-    expect(page.body).toContain('localStorage.getItem("theme")');
+    expect(page.body).toContain('localStorage.getItem("ward.theme")');
     expect(page.body).toContain(':root[data-theme="dark"]');
     expect(page.body).not.toContain("alice@example.com");
     expect(page.body).not.toContain(new URL(link).searchParams.get("token")!);

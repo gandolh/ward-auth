@@ -65,7 +65,8 @@ reaches every utility. **The console is a surface, not a theme:**
 on `<html>`, and `styles.test.ts` fails if the console block stops covering the
 public dark block. **The public pages follow Light / Dark / System**, light on a
 first visit even when the system is dark, on `data-theme` (always the resolved
-`light` or `dark`). The choice is in `localStorage` only; the control is a native
+`light` or `dark`). The choice is in `localStorage` only, under `ward.theme`
+(since 2026-12-11; an older bare `theme` value is carried over once); the control is a native
 radio group on the account page (no Base UI on a sign-in page); no cookie, route
 or request. `ui/index.html` carries a small inline boot script. Ward's CSP sets no
 `script-src`, so it runs; **a future `script-src` (the security audit may add one)

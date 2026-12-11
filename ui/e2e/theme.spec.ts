@@ -25,7 +25,7 @@ for (const [stored, system, expected] of [
   test(`${stored} with a ${system} system draws ${expected} from the first paint`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: system });
     await page.addInitScript((value) => {
-      localStorage.setItem("theme", value);
+      localStorage.setItem("ward.theme", value);
     }, stored);
     await stubWard(page, {});
     await page.goto("/login", { waitUntil: "domcontentloaded" });
@@ -47,7 +47,7 @@ test("the choice is made on the account page and survives a reload", async ({ pa
 for (const stored of ["light", "dark", "system"] as const) {
   test(`the console keeps its own surface under ${stored}`, async ({ page }) => {
     await page.addInitScript((value) => {
-      localStorage.setItem("theme", value);
+      localStorage.setItem("ward.theme", value);
     }, stored);
     await stubWard(page, { console: true });
     await page.goto("/console/accounts");

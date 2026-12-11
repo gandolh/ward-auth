@@ -4,7 +4,9 @@ export type Theme = "light" | "dark" | "system";
 
 export type AppliedTheme = "light" | "dark";
 
-export const THEME_KEY = "theme";
+export const THEME_KEY = "ward.theme";
+
+const LEGACY_KEY = "theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -12,10 +14,19 @@ function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark" || value === "system";
 }
 
+function readLegacyTheme(): Theme | null {
+  const value = localStorage.getItem(LEGACY_KEY);
+  return isTheme(value) ? value : null;
+}
+
 export function readTheme(): Theme {
   try {
     const value = localStorage.getItem(THEME_KEY);
-    return isTheme(value) ? value : "light";
+    if (isTheme(value)) return value;
+    const legacy = readLegacyTheme();
+    if (legacy === null) return "light";
+    localStorage.setItem(THEME_KEY, legacy);
+    return legacy;
   } catch {
     return "light";
   }

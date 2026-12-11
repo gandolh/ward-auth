@@ -6,7 +6,7 @@ import type { Screen } from "./screens";
 export async function open(page: Page, screen: Screen, theme?: "light" | "dark" | "system"): Promise<void> {
   if (theme !== undefined) {
     await page.addInitScript((value) => {
-      localStorage.setItem("theme", value);
+      localStorage.setItem("ward.theme", value);
     }, theme);
   }
   await stubWard(page, screen.stub);

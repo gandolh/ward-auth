@@ -13,7 +13,12 @@ const HTML_ESCAPES: Record<string, string> = {
 const BOOT_SCRIPT = `(function () {
   var theme = "light";
   try {
-    var saved = localStorage.getItem("theme");
+    var saved = localStorage.getItem("ward.theme");
+    if (saved !== "light" && saved !== "dark" && saved !== "system") {
+      var legacy = localStorage.getItem("theme");
+      saved = legacy === "light" || legacy === "dark" || legacy === "system" ? legacy : null;
+      if (saved) localStorage.setItem("ward.theme", saved);
+    }
     if (saved === "dark" || saved === "system") theme = saved;
   } catch (error) {
     // Storage is blocked: light.

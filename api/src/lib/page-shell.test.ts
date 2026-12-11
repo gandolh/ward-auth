@@ -7,7 +7,7 @@ describe("pageShell", () => {
 
   it("carries the boot script, the color-scheme meta and both palettes", () => {
     expect(html).toContain('<meta name="color-scheme" content="light">');
-    expect(html).toContain('localStorage.getItem("theme")');
+    expect(html).toContain('localStorage.getItem("ward.theme")');
     expect(html).toContain('saved === "dark" || saved === "system"');
     expect(html).toContain("prefers-color-scheme: dark");
     expect(html).toContain("document.documentElement.dataset.theme");

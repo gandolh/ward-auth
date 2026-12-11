@@ -59,14 +59,32 @@ describe("the stored choice", () => {
     ["system", false, "light"],
   ] as const)("%s with a dark system of %s becomes data-theme=%s", (stored, systemDark, expected) => {
     stubSystem(systemDark);
-    localStorage.setItem("theme", stored);
+    localStorage.setItem("ward.theme", stored);
     startTheme();
     expect(applied()).toBe(expected);
     expect(document.querySelector('meta[name="color-scheme"]')?.getAttribute("content")).toBe(expected);
   });
 
   it("ignores a value it does not know", () => {
+    localStorage.setItem("ward.theme", "sepia");
     localStorage.setItem("theme", "sepia");
+    expect(readTheme()).toBe("light");
+  });
+
+  it.each(["light", "dark", "system"] as const)("carries a bare %s over once, never touching the bare key", (old) => {
+    stubSystem(false);
+    localStorage.setItem("theme", old);
+    startTheme();
+    expect(getTheme()).toBe(old);
+    expect(localStorage.getItem("ward.theme")).toBe(old);
+    setTheme("light");
+    expect(localStorage.getItem("ward.theme")).toBe("light");
+    expect(localStorage.getItem("theme")).toBe(old);
+  });
+
+  it("prefers ward.theme over the bare theme key", () => {
+    localStorage.setItem("ward.theme", "light");
+    localStorage.setItem("theme", "dark");
     expect(readTheme()).toBe("light");
   });
 
@@ -123,11 +141,11 @@ describe("the control", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
     expect(applied()).toBe("dark");
-    expect(localStorage.getItem("theme")).toBe("dark");
+    expect(localStorage.getItem("ward.theme")).toBe("dark");
     expect(isChecked("Dark")).toBe(true);
 
     await userEvent.click(screen.getByRole("radio", { name: "System" }));
-    expect(localStorage.getItem("theme")).toBe("system");
+    expect(localStorage.getItem("ward.theme")).toBe("system");
     expect(applied()).toBe("light");
     expect(fetchSpy).not.toHaveBeenCalled();
   });

@@ -804,3 +804,7 @@ The owner asked for the look as well as the words. The brief now also runs impec
 ## [2026-12-01] done | Brief 10: Find the AI tells in Ward's UI text and look
 
 Research only. `wiki/ai-tells.md` presents what an unslop pass would change (62 Change rows, 8 Owner calls on the words; no Change on the look) and `todos/unslop-the-ui.md` holds the rows, the API error bodies with their readers, and four slips found while reading. Nothing outside `corpus/` changed.
+
+## [2026-12-11] done | Brief 11: Unslop Ward's UI text
+
+Applied the todo's rows to the UI text, the server-rendered pages and the mail, with the four small slips; the owner calls took the page's recommendations, so error bodies and the library stayed. Two new tests. Ready for deploy with `node cli.ts ward all`. See [briefs/done/11-unslop-the-ui-text.md](briefs/done/11-unslop-the-ui-text.md).

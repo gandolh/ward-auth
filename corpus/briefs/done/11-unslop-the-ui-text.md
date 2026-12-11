@@ -64,3 +64,16 @@ All settled, none open.
 ## Owner steps
 
 - `node cli.ts ward all`, from the vps-deploy checkout.
+
+## Outcome
+
+Built 2026-12-11 on `main` (4e9343f), not pushed; the board column is Ready for deploy (`node cli.ts ward all`).
+
+- **Words.** Every row of the todo applied across 13 UI files and 3 server files, plus the four slips (1024 limit,
+  `the app's` configuration, `alex` placeholder, the expired-link page no longer promising a new link). The two dead
+  branches in `Account.tsx` keep their dashes; deleting them is a brief of its own.
+- **Kept.** Owner calls 1 to 9 took the page's recommendations, so nothing else moved. No error body, `denials.ts` or
+  `shared-library/` change; no test matched a changed string.
+- **Tests.** Two new tests (the expired-link page, the verification mail's sign-off) failed on the old strings first.
+  `npm run check` exit 0.
+- **Not shot.** The pass had no look rows, so no screens were captured.

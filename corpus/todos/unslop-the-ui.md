@@ -1,10 +1,11 @@
 ---
 title: Unslop Ward's UI text and look
 created: 2026-12-01
-status: open
+status: promoted
 ---
 
-The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). This todo waits for the owner's go on it
+Promoted 2026-12-11 to [brief 11](../briefs/todo/11-unslop-the-ui-text.md); the owner calls took the page's recommendations
+(change none of the error bodies). The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). This todo waits for the owner's go on it
 and on its owner calls. No brief is filed yet. Quoted strings keep the source's own characters, `&rsquo;` entities
 included. The dashes are plain Changes because the approved design's controller ruling 1 (2026-11-13, "end the sentence
 where the dash is") already set the fix for the three dashes it drew; these are the same tell in text the board never

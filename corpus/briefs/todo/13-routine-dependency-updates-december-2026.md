@@ -12,7 +12,7 @@ The image's Node, the SQLite binding, React Router and the docs site's build too
 
 ## What changes
 
-The set below was resolved on a copy of the lockfile, and `npm audit` lists nothing there. No install, test or image build has run with the new versions yet; that is this brief's job.
+The set below was resolved on a copy of the lockfile, and `npm audit` lists nothing there. On 2026-12-12 that lockfile also went through an install, the typecheck, the tests and a build in a container on Node 26.15.0; Brief 14 has the result. No lint, no image build and no run on Node 24 yet; that is this brief's job.
 
 | Package | Now | To | Where | Why |
 |---|---|---|---|---|
@@ -49,6 +49,7 @@ All settled. None is open.
 
 - **The library keeps its version, 1.2.0.** Only its development packages change, so no app has to vendor it again.
 - **Overrides stay exact**, as this repo writes them.
+- **Node 26 comes next, in Brief 14.** 24.24.0 is the safe stop on the way, and the fallback. Built in one run, the two need one image build, after Brief 14.
 - **If one new version breaks something a small change can't fix, leave that one at its old version**, finish the rest, and say so in the outcome and in a todo. Nothing here is worth a rewrite.
 - **Never `npm audit fix --force`.** What it offers here are downgrades.
 

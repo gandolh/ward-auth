@@ -820,3 +820,7 @@ The owner's call of 2026-11-24 stands: each app takes 1.2.0 at its next Ward cha
 ## [2026-12-12] todo | Brief 13 filed: routine dependency updates
 
 [Brief 13](briefs/todo/13-routine-dependency-updates-december-2026.md) moves Node, the SQLite binding, React Router and the docs site's build tools to their current versions. The set was resolved on a copy of the lockfile; nothing was installed or changed here.
+
+## [2026-12-12] todo | Brief 14 filed: Node 26.15.0 and npm 11.21.3
+
+The owner asked to move every repo to Node 26, and npm with it. [Brief 14](briefs/todo/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 13. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 15 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.

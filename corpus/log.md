@@ -816,3 +816,7 @@ Applied the todo's rows to the UI text, the server-rendered pages and the mail, 
 ## [2026-12-12] blocked | The apps' move to ward-auth 1.2.0
 
 The owner's call of 2026-11-24 stands: each app takes 1.2.0 at its next Ward change, or all at once if cancels confuse someone. [The todo](todos/blocked/the-apps-move-to-ward-auth-1-2-0.md) sits in `blocked/` with that condition. On 2026-12-12 only gatehouse had 1.2.0.
+
+## [2026-12-12] todo | Brief 13 filed: routine dependency updates
+
+[Brief 13](briefs/todo/13-routine-dependency-updates-december-2026.md) moves Node, the SQLite binding, React Router and the docs site's build tools to their current versions. The set was resolved on a copy of the lockfile; nothing was installed or changed here.

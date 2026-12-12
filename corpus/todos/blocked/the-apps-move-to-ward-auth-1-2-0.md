@@ -2,6 +2,7 @@
 title: The apps that vendor ward-auth move to 1.2.0
 created: 2026-11-24
 status: open
+blocked-by: an app's next Ward change, or a cancelled sign-in confuses someone
 tags: [ward-auth, apps]
 ---
 

@@ -1,4 +1,4 @@
-FROM node:24.22.1-alpine AS deps
+FROM node:24.24.0-alpine AS deps
 # better-sqlite3 13 ships Node-API prebuilds including linuxmusl-x64, so this is
 # a fallback rather than the normal path — but a version bump that drops the
 # musl prebuild would otherwise fail the build with a cryptic node-gyp error.
@@ -13,7 +13,7 @@ FROM deps AS builder
 COPY api ./api
 RUN npm run build -w @ward/api
 
-FROM node:24.22.1-alpine AS proddeps
+FROM node:24.24.0-alpine AS proddeps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -40,7 +40,7 @@ RUN cd node_modules \
  && find . -type d -name prebuilds -exec sh -c \
       'rm -f "$1"/darwin-*.node "$1"/win32-*.node "$1"/android-*.node' _ {} \;
 
-FROM node:24.22.1-alpine AS prod
+FROM node:24.24.0-alpine AS prod
 LABEL org.opencontainers.image.title="Ward" \
       org.opencontainers.image.description="The estate's identity service"
 WORKDIR /app

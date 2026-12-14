@@ -15,7 +15,7 @@ export async function generateSigningKeyFile(
   options: { force?: boolean } = {},
 ): Promise<GenerateSigningKeyResult> {
   const { privateKey } = generateKeyPairSync("ed25519");
-  const pem = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
 
   await mkdir(dirname(path), { recursive: true });
   try {

@@ -75,7 +75,7 @@ Rotation, the stolen-cookie alarm and the two-tab race that is not theft are on 
 
 ## Run it locally
 
-Requires Node 22 or later (`.nvmrc` pins 24), and Docker to run Ward itself.
+Requires Node 26 or later (`.nvmrc` pins 26.15.0), and Docker to run Ward itself.
 
 ```bash
 npm install

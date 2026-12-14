@@ -5,5 +5,6 @@ export default defineConfig({
     include: ["api/**/*.test.ts", "ui/**/*.test.ts", "ui/**/*.test.tsx", "shared-library/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "shared-library/.scratch/**"],
     pool: "forks",
+    execArgv: ["--no-experimental-webstorage"],
   },
 });

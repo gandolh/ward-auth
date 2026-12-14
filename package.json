@@ -11,7 +11,8 @@
     "shared-library"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=26",
+    "npm": ">=11.21.3"
   },
   "scripts": {
     "dev": "concurrently --kill-others-on-fail \"npm run dev --workspace=api\"",

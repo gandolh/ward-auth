@@ -1,4 +1,4 @@
-FROM node:24-alpine AS ui
+FROM node:26.15.0-alpine AS ui
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY api/package.json ./api/

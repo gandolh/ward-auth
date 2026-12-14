@@ -274,7 +274,7 @@ describe("key loading refuses to guess", () => {
   it("rejects a private key that is not Ed25519", async () => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const path = join(dir, "rsa.pem");
-    await writeFile(path, privateKey.export({ type: "pkcs8", format: "pem" }) as string);
+    await writeFile(path, privateKey.export({ type: "pkcs8", format: "pem" }));
     await expect(loadKeySet(path)).rejects.toThrow(/Ed25519 only/);
   });
 

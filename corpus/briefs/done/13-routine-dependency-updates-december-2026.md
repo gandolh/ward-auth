@@ -83,3 +83,16 @@ All settled. None is open.
 - The controller's image build passes, its container answers its health check, and `node --version` in it says v24.24.0.
 - The outcome names the owner step: deploy `ward` and its docs.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in three commits: house-style 1.9.0 with `eslint` 10.17.0 and `typescript-eslint` 8.75.0 (no new lint error; the 401 warnings were already there), the dependency set, and the image on Node 24.24.0.
+
+- `better-sqlite3` 13.2.0 in `api/` and `shared-library/`; `react-router-dom` 7.18.7; the four overrides added. The library stays at 1.2.0; only its `better-sqlite3` line changed in `shared-library/package.json`, so its packed files are the same.
+- `react-router-config` kept resolving to the root `react-router` 7.18.7 (`npm ls` reported it invalid) until its lockfile entry was dropped and the install re-run; it now sits on Docusaurus's own 5.3.4.
+- `allowScripts` already denied `better-sqlite3`, so `npm install-scripts deny` had nothing to do. `npm ci` passes with `strict-allow-scripts=true`.
+- `npm audit`: 0 in the one lockfile (the root).
+- `npm run check` exit 0: 76 test files, 1431 tests. The docs build (`npm run docs -w @ward/docs-site`) exit 0 with no broken link.
+- No app source changed. No doc line named 24.22.1 or bookworm, so no wiki line changed.
+
+**Not run:** the sign-in walk against the local container (it would need a rebuilt image), and the image build, health check and `node --version` (the controller's step). **Owner steps:** `node cli.ts ward all` from the vps-deploy checkout, once for Brief 13 and 14 together.

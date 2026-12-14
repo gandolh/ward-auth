@@ -196,7 +196,8 @@ function findCheckouts(name) {
   const spots = [join(PROJECTS, name)];
   try {
     for (const entry of readdirSync(PROJECTS, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name !== name) spots.push(join(PROJECTS, entry.name, name));
+      if (entry.isDirectory() && entry.name !== name && !entry.name.startsWith("."))
+        spots.push(join(PROJECTS, entry.name, name));
     }
   } catch {
     // No projects folder: every app is skipped.

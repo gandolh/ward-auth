@@ -823,8 +823,12 @@ The owner's call of 2026-11-24 stands: each app takes 1.2.0 at its next Ward cha
 
 ## [2026-12-12] todo | Brief 14 filed: Node 26.15.0 and npm 11.21.3
 
-The owner asked to move every repo to Node 26, and npm with it. [Brief 14](briefs/todo/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 13. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 15 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.
+The owner asked to move every repo to Node 26, and npm with it. [Brief 14](briefs/done/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 13. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. In a trial run in a container, 15 web tests failed over Node's own `localStorage`; the brief has the cure. No code or version changed here.
 
 ## [2026-12-14] done | Brief 13: routine dependency updates
 
 house-style 1.9.0, `better-sqlite3` 13.2.0, `react-router-dom` 7.18.7, four overrides for the docs build tools and the image on Node 24.24.0. `npm audit` lists nothing; `npm run check` and the docs build pass. Not deployed: the image is built and deployed together with Brief 14. See [briefs/done/13-routine-dependency-updates-december-2026.md](briefs/done/13-routine-dependency-updates-december-2026.md).
+
+## [2026-12-14] done | Brief 14: Node 26.15.0 and npm 11.21.3
+
+a01b32f. The image, `.nvmrc`, `engines` and `@types/node` moved to Node 26.15.0 (npm 11.21.3); `thread-stream` 4.2.1; Node's own web storage switched off in the test config; two needless type casts removed. 1431 tests pass, as before; the library's built files are unchanged. Not deployed: `node cli.ts ward all`, once for Briefs 13 and 14. See [briefs/done/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md](briefs/done/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md).

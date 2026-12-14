@@ -82,3 +82,14 @@ All settled. None is open.
 - The library's built files are the same as before, byte for byte, or the outcome says what differs.
 - The outcome names the owner step: deploy `ward`, once for this and Brief 13 together.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in a01b32f. `.nvmrc` is 26.15.0; both Dockerfiles use `node:26.15.0-alpine`; `engines` says node `>=26` (root and docs) and npm `>=11.21.3` (root); `@types/node` is 26.6.12 in `api/` and `shared-library/`; `thread-stream` is 4.2.1. `nvm exec npm --version` at the root runs Node 26.15.0 with npm 11.21.3.
+
+- `npm ci` and `npm run check` exit 0 on Node 26.15.0: 76 test files, 1431 tests, the same count as on Node 24 in Brief 13. Without the flag, the 15 tests of `ui/src/theme.test.tsx` failed over Node's own `localStorage`; `execArgv: ["--no-experimental-webstorage"]` in the root `vitest.config.ts` cured them, with no change to a test.
+- The new `@types/node` made lint flag two `as string` casts on `privateKey.export(...)` as unnecessary (the call now returns a string by itself): `api/src/tokens/keygen.ts:18` and `api/src/tokens/tokens.test.ts:277`. Both casts are removed; nothing else in source changed.
+- The shared library's built files are the same byte for byte (4 files, built on Node 24 and on 26).
+- The docs build exits 0 with no broken link. `npm audit` reports 0. README's line about the Node version changed; no wiki page named one.
+
+**Not run:** the image build, health check and `node --version` in it (the controller's step). **Owner steps:** `node cli.ts ward all` from the vps-deploy checkout, once for Brief 13 and 14 together.

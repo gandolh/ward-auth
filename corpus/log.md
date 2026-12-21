@@ -832,3 +832,9 @@ house-style 1.9.0, `better-sqlite3` 13.2.0, `react-router-dom` 7.18.7, four over
 ## [2026-12-14] done | Brief 14: Node 26.15.0 and npm 11.21.3
 
 a01b32f. The image, `.nvmrc`, `engines` and `@types/node` moved to Node 26.15.0 (npm 11.21.3); `thread-stream` 4.2.1; Node's own web storage switched off in the test config; two needless type casts removed. 1431 tests pass, as before; the library's built files are unchanged. Not deployed: `node cli.ts ward all`, once for Briefs 13 and 14. See [briefs/done/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md](briefs/done/14-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md).
+
+## [2026-12-21] filed | Brief 15, ward-auth 1.3.0
+
+The owner chose one set of sign-in words for every app, with "Sign-in cancelled." for a sign-in cancelled at Ward.
+Brief 15 adds `authMessages(appName)`, the `useSignInForm` hook and an exported `sameOrigin` to the library, so the
+ten apps that copied them can switch, one brief each in their own corpora.

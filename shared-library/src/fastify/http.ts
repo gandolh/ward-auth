@@ -62,6 +62,12 @@ export function usernameBody(body: unknown): { username: string } | undefined {
  * said the request came from elsewhere. `Sec-Fetch-Site` must be exactly
  * `same-origin`; an unparseable `Origin` (including the literal `null`) is a
  * mismatch.
+ *
+ * The server bundle exports it (1.3.0) for an app's own routes: refuse a
+ * write when the method is not `GET`, `HEAD` or `OPTIONS` and
+ * `!sameOrigin(request, publicOrigin)`, with the bare origin given to
+ * `wardAuth` (`https://example.com`), and answer with the app's own error
+ * body. The plugin's own routes already run this check.
  */
 export function sameOrigin(request: FastifyRequest, publicOrigin: string): boolean {
   const fetchSite = request.headers["sec-fetch-site"];

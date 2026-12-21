@@ -843,3 +843,11 @@ ten apps that copied them can switch, one brief each in their own corpora.
 
 The repo calls house-style's vendored gate scripts instead of its own copies, after my-personal-skills task 76.
 Brief 15 also took the owner's answers: three more apps move to the shared sign-in form.
+
+## [2026-12-21] done | Brief 15: ward-auth 1.3.0
+
+7584797, 1769f4f. The React bundle adds `authMessages(appName)`, one set of sign-in words with the app's name in
+them and "Sign-in cancelled." for `cancelled`, and `useSignInForm`, the sign-in form's state and submit; the server
+bundle exports `sameOrigin`. Nothing that exists changed. 1492 tests pass (61 new). The libraries repository's
+`ward/` copy is 1.3.0 too. Nothing deploys from here: each app takes 1.3.0 in its own switch brief. See
+[briefs/done/15-ward-auth-1-3-0-one-set-of-sign-in-words-the-sign-in-form-and-the-origin-check.md](briefs/done/15-ward-auth-1-3-0-one-set-of-sign-in-words-the-sign-in-form-and-the-origin-check.md).

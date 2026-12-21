@@ -189,18 +189,18 @@ The entry says what the three exports are, then gives the upgrade notes from 1.2
 
 ## Acceptance
 
-- [ ] `npm run check` exits 0, the two new test files included.
-- [ ] The built `ward-auth.d.ts` exports `sameOrigin`. The built `ward-auth-react.d.ts` exports `authMessages`,
+- [x] `npm run check` exits 0, the two new test files included.
+- [x] The built `ward-auth.d.ts` exports `sameOrigin`. The built `ward-auth-react.d.ts` exports `authMessages`,
       `AuthMessages`, `useSignInForm`, `SignInForm` and `SignInFormOptions`. Neither bundle imports the other or any
       `node:` module from the React side.
-- [ ] `git diff --stat` shows no change under `api/`, `ui/`, `docs/` or `shared-library/src/store/`.
-- [ ] `shared-library/package.json` says `1.3.0`, and `CHANGELOG.md`'s top entry is `## 1.3.0` with the upgrade
+- [x] `git diff --stat` shows no change under `api/`, `ui/`, `docs/` or `shared-library/src/store/`.
+- [x] `shared-library/package.json` says `1.3.0`, and `CHANGELOG.md`'s top entry is `## 1.3.0` with the upgrade
       notes above.
-- [ ] `authMessages("Almanac")` returns, for every code in the table, the sentence in the table with the name in
+- [x] `authMessages("Almanac")` returns, for every code in the table, the sentence in the table with the name in
       place (the test shows it).
-- [ ] The libraries repository's `ward.md` and README name 1.3.0, and its `npm run versions -- ward` still lists
+- [x] The libraries repository's `ward.md` and README name 1.3.0, and its `npm run versions -- ward` still lists
       every app's copy.
-- [ ] `bash corpus/lint.sh` passes.
+- [x] `bash corpus/lint.sh` passes.
 
 ## Owner steps
 
@@ -216,3 +216,31 @@ The entry says what the three exports are, then gives the upgrade notes from 1.2
   quiet line for `cancelled`.
 - The controller's calls: Gazette's and Mercatus' words stay Romanian (a language is not drift);
   `no_local_password` says "your {App} password".
+
+## Outcome (2026-12-21)
+
+Built in 7584797 (the two modules, their tests, the exports) and 1769f4f (the version, the changelog, the README).
+The libraries repository's copy is its commit adf575c.
+
+- The React bundle exports `authMessages(appName): AuthMessages` and
+  `useSignInForm(options: SignInFormOptions): SignInForm`, with the types as decided; the server bundle exports
+  `sameOrigin(request, publicOrigin)`, unchanged but for one paragraph of its doc comment. The sentences are the
+  table's. The hook reaches `focus()` through a structural cast, and `shared-library/tsconfig.json` is unchanged.
+- `npm run check` exits 0: 78 test files and 1492 tests, against 76 and 1431 after Brief 14; the 61 new tests are
+  in the two new files. `messages.test.ts` checks every code in the table with "Almanac", the defaults, the waits
+  (0, 1, 1.2, 59, 89, 90 and 600 seconds) and a second name; `sign-in-form.test.ts` drives the hook with
+  `renderHook` under jsdom and reads the focus from the document. Each of four breaks (no pending guard, no trim,
+  the password kept or not focused after a refusal) failed a test when tried by hand.
+- `npm --prefix shared-library run build` exits 0. `ward-auth.d.ts` exports `sameOrigin`; `ward-auth-react.d.ts`
+  exports `authMessages`, `AuthMessages`, `useSignInForm`, `SignInForm` and `SignInFormOptions`. The React bundle
+  imports only `react`, and neither bundle imports the other. A scratch page typed with the DOM library and
+  `skipLibCheck` off compiled against the built files (the hook on a form, `sameOrigin` in a guard).
+- No change under `api/`, `ui/`, `docs/` or `shared-library/src/store/`. `package-lock.json` changed in two lines:
+  the new devDependency and the workspace's version.
+- The libraries repository: `ward/` is 1.3.0, written by the vendor script; `ward.md` and the README's table say
+  1.3.0; `npm run versions -- ward` lists all 22 app copies; its `npm run check` exits 0.
+
+**Deviation:** the README has no list headed "API"; the three lines went into "What an app gets", the list of what
+the library gives an app.
+
+**Not run:** nothing skipped. **Owner steps:** none here; each app's switch brief carries its deploy.

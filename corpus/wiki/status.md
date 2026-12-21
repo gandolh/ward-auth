@@ -1,6 +1,6 @@
 ---
-summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 0.7.2 and which version each app vendors; the owner's next steps and known gaps.
-updated: 2026-11-19
+summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.3.0 (2026-12-21) and which version each app vendors; the owner's next steps and known gaps.
+updated: 2026-12-21
 ---
 
 # Status — 2026-11-13
@@ -81,13 +81,18 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 - **The API's own pages** (2026-11-19, not deployed). The OIDC error, signed-out and
   expired pages and the email confirmation page share one shell that reads the
   saved Light / Dark / System choice before the first paint.
-- **ward-auth** (`shared-library/`, 0.7.2 on 2026-11-12). 0.4.0 renames a user,
+- **ward-auth** (`shared-library/`, 1.3.0 on 2026-12-21). 0.4.0 renames a user,
   0.5.0 shapes a new Ward user's name, 0.6.0 disables a local user, 0.6.1
   exports the new names, 0.7.0 keeps a refused sign-in's return path, 0.7.1
   is the house style and 0.7.2 a type moved to its own module, neither a
-  change for apps. Vendored
-  (read 2026-11-02): 0.7.0 in sports-app, 0.4.0 in shelfmark, 0.3.1 in atrium,
-  newspapper, prm, satchel and almanac. Each app adopts a version itself.
+  change for apps. 1.0.0 asks for the password to link or unlink Ward, 1.1.0
+  takes a name that reads like another user's as taken, 1.2.0 tells a cancel
+  at Ward from a refusal, and 1.3.0 adds the shared sign-in words
+  (`authMessages`), the sign-in form's hook (`useSignInForm`) and the exported
+  origin check (`sameOrigin`). The libraries repository holds a copy of each
+  version in its `ward/`. Vendored (read 2026-12-21): 1.1.0 in ten apps, server
+  and web each; 1.2.0 in gatehouse's server; 0.4.0 in Mercatus. Each app moves
+  to 1.3.0 in its own brief.
 
 ## Next (owner)
 

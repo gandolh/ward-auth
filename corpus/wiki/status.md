@@ -89,8 +89,8 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
   takes a name that reads like another user's as taken, 1.2.0 tells a cancel
   at Ward from a refusal, and 1.3.0 adds the shared sign-in words
   (`authMessages`), the sign-in form's hook (`useSignInForm`) and the exported
-  origin check (`sameOrigin`). The libraries repository holds a copy of each
-  version in its `ward/`. Vendored (read 2026-12-21): 1.1.0 in ten apps, server
+  origin check (`sameOrigin`). The libraries repository's `ward/` holds the
+  latest build, refreshed with each version. Vendored (read 2026-12-21): 1.1.0 in ten apps, server
   and web each; 1.2.0 in gatehouse's server; 0.4.0 in Mercatus. Each app moves
   to 1.3.0 in its own brief.
 

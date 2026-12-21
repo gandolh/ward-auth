@@ -7,6 +7,57 @@ upgrade note** saying exactly what the app must change.
 Schema changes are migrations the library applies itself on
 `createSqliteStore`; a note says when one is added, and never to edit one.
 
+## 1.3.0 — 2026-12-21
+
+One set of sign-in words, the sign-in form's submit and the origin check:
+three things the apps each copied around the library. Three exports are
+added and nothing that exists changes: no route, cookie, token, error body
+or migration.
+
+- `authMessages(appName)` in the React bundle returns the words a person
+  reads for each error code, with the app's name in them: `waitText`,
+  `loginMessage`, `wardSignInMessage`, `sessionReasonMessage` and
+  `accountMessage` (the type is `AuthMessages`). A sign-in cancelled at
+  Ward reads "Sign-in cancelled.", in `wardSignInMessage` and in
+  `accountMessage`. A code a function does not list gets that function's
+  fallback. Each function stands alone, so the set can be destructured.
+- `useSignInForm({ pending, login, onSignedIn })` in the React bundle holds
+  the sign-in form's state and its submit, and renders nothing (the types
+  are `SignInForm` and `SignInFormOptions`). `submit` cancels the browser's
+  own submit and does nothing while `pending`. It trims the name, then
+  sets `missing` to the first empty field (`"username"`, then
+  `"password"`), focuses it and stops. Otherwise it calls
+  `login(name, password)`: on `true` it calls `onSignedIn`, on `false` it
+  clears the password and focuses its field. Without `login` nothing is
+  sent. `setUsername` and `setPassword` clear `missing` for their own
+  field. The app puts `usernameRef` and `passwordRef` on its two inputs
+  and keeps the hints it shows for `missing` in its own markup.
+- `sameOrigin(request, publicOrigin)` in the server bundle: the check the
+  plugin's own routes run, unchanged. Absent headers pass,
+  `Sec-Fetch-Site` must be exactly `same-origin`, and an unparseable
+  `Origin` (the literal `null` included) is a mismatch. An app refuses a
+  write on its own routes when the method is not `GET`, `HEAD` or
+  `OPTIONS` and `!sameOrigin(request, publicOrigin)`, with the bare origin
+  it gives `wardAuth`, and answers with its own error body. No hook or
+  plugin ships for it: each app's refusal has its own body and words.
+
+Upgrade notes from 1.2.0:
+
+- Re-vendor both copies (`npm run vendor -- <server folder>/vendor/ward`,
+  then the same for the web folder). No migration.
+- `messages.ts` becomes
+  `export const { waitText, loginMessage, wardSignInMessage, sessionReasonMessage, accountMessage } = authMessages("<App>");`,
+  keeping any app-only words beside it.
+- A sign-in page with the shared submit takes its state from
+  `useSignInForm` and keeps its markup.
+- A server with its own copy of the origin check imports `sameOrigin`
+  instead.
+
+Upgrade notes from 1.1.0:
+
+- Everything above, and 1.2.0's notes apply too: `cancelled` now reaches
+  the app, and `authMessages` has words for it.
+
 ## 1.2.0 — 2026-11-24
 
 A sign-in cancelled at Ward comes back as `cancelled`, not as a refusal.

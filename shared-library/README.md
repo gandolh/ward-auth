@@ -42,6 +42,12 @@ integration (the `client/` package, `/introspect`, the app key and the dev
   signs in with their local password. Local sessions are never checked.
 - **Unstyled React hooks.** The app keeps its own login, register and settings
   pages in its own design.
+- **`authMessages(appName)`** (React bundle, 1.3.0): the sign-in words for
+  every error code, one set for every app, with the app's name in them.
+- **`useSignInForm({ pending, login, onSignedIn })`** (React bundle, 1.3.0):
+  the sign-in form's state and its submit; it renders nothing.
+- **`sameOrigin(request, publicOrigin)`** (server bundle, 1.3.0): the
+  plugin's origin check, for guarding the app's own writes.
 
 Everything below uses `myapp` and `https://example.com`. Put your app's slug,
 paths and origin in their place.

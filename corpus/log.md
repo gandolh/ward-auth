@@ -851,3 +851,9 @@ them and "Sign-in cancelled." for `cancelled`, and `useSignInForm`, the sign-in 
 bundle exports `sameOrigin`. Nothing that exists changed. 1492 tests pass (61 new). The libraries repository's
 `ward/` copy is 1.3.0 too. Nothing deploys from here: each app takes 1.3.0 in its own switch brief. See
 [briefs/done/15-ward-auth-1-3-0-one-set-of-sign-in-words-the-sign-in-form-and-the-origin-check.md](briefs/done/15-ward-auth-1-3-0-one-set-of-sign-in-words-the-sign-in-form-and-the-origin-check.md).
+
+## [2026-12-21] done | Brief 16: house-style 1.10.0's check and fast check
+
+791915c. The gate calls the vendored `check.mjs` and `check-fast.mjs`; the repo's own two copies are gone. The step
+list and the result are today's. See
+[briefs/done/16-house-style-1-10-0-the-vendored-check-and-fast-check.md](briefs/done/16-house-style-1-10-0-the-vendored-check-and-fast-check.md).

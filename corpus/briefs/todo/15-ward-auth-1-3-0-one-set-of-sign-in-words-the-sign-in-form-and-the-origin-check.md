@@ -15,7 +15,8 @@ The apps that sign in through this library copy three things around it.
   1.2.0 a sign-in cancelled at Ward has its own code, `cancelled`, and no app has words for it yet: 20 of the 22
   vendored copies are still at 1.1.0.
 - **The sign-in form's logic.** Seven sign-in pages hold the same 20-line submit: the name is trimmed, the first
-  empty field is focused and marked, and after a refusal the password is cleared and focused.
+  empty field is focused and marked, and after a refusal the password is cleared and focused. Three more do less, and
+  the owner chose on 2026-12-21 that they move to it too.
 - **The origin check.** `sameOrigin` in `src/fastify/http.ts` guards the library's own routes, but it isn't
   exported. Seven servers carry a copy of it to guard their own writes.
 
@@ -210,6 +211,8 @@ The entry says what the three exports are, then gives the upgrade notes from 1.2
 
 - 2026-12-21, owner: "One shared set". Every app shows the same sign-in words with its own name in them, and a
   sign-in cancelled at Ward reads "Sign-in cancelled.". Eight apps' wording changes slightly.
-- The controller's calls, filed with the briefs: Gazette, whose pages are in Romanian, keeps its own words and takes
-  only the form hook; `no_local_password` says "your {App} password"; satchel, atrium and newspapper keep their own
-  sign-in submit.
+- 2026-12-21, owner: satchel, atrium and newspapper move to the shared sign-in form as well; each app's own brief
+  says which of the three exports it takes; the two Romanian apps (Gazette, Mercatus) keep their own words and show a
+  quiet line for `cancelled`.
+- The controller's calls: Gazette's and Mercatus' words stay Romanian (a language is not drift);
+  `no_local_password` says "your {App} password".

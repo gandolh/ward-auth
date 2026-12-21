@@ -838,3 +838,8 @@ a01b32f. The image, `.nvmrc`, `engines` and `@types/node` moved to Node 26.15.0 
 The owner chose one set of sign-in words for every app, with "Sign-in cancelled." for a sign-in cancelled at Ward.
 Brief 15 adds `authMessages(appName)`, the `useSignInForm` hook and an exported `sameOrigin` to the library, so the
 ten apps that copied them can switch, one brief each in their own corpora.
+
+## [2026-12-21] filed | Brief 16, house-style 1.10.0's check and fast check
+
+The repo calls house-style's vendored gate scripts instead of its own copies, after my-personal-skills task 76.
+Brief 15 also took the owner's answers: three more apps move to the shared sign-in form.

@@ -2,7 +2,8 @@
 
 Start with the [main README](../README.md). This folder is the source of the docs site at
 `/ward/docs/` on the production site, plus the images the main README uses and the owner's cutover
-runbook. The site build ignores this file, `images/`, `cutover-oidc.md` and `design.md`.
+runbook. The site build ignores this file, `images/`, `user-flows.md`, `cutover-oidc.md` and
+`design.md`.
 
 | Path | What it is |
 | --- | --- |
@@ -10,6 +11,7 @@ runbook. The site build ignores this file, `images/`, `cutover-oidc.md` and `des
 | [diagrams/](diagrams/) | archify JSON sources for the site's three diagrams, compiled into `static/diagrams/` |
 | [scripts/](scripts/) | `sync-corpus.mjs` copies the corpus wiki into the site; `build-diagrams.mjs` compiles the diagrams |
 | [images/](images/shots.md) | Screenshots used in the main README, and how each was made |
+| [user-flows.md](user-flows.md) | The four main flows as charts, in the words on the screen (2026-12-22) |
 | [cutover-oidc.md](cutover-oidc.md) | The owner's runbook for moving production to local accounts and "Sign in with Ward" (done 2026-10-13) |
 | [design.md](design.md) | The UI's design, The pass and its doors (2026-11-13): tokens, type, the screens, contrast |
 

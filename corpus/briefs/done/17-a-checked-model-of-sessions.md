@@ -130,3 +130,23 @@ leaves out, and the commit it was read from.
 - Before: merge my-personal-skills' branch, push the tag `house-style-v1.11.0`, update the plugin to 0.98.0.
 - Before: Java 11 or later on the machine that builds this (`java -version`). TLC downloads itself.
 - After: read what broke, if anything did, and say which fix goes first.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 17)", after "house-style 1.11.0", which brought `check-models.mjs`
+and no new finding.
+
+- **`.claude/skills/verify-sessions/`** models the refresh, the sign-out, the console's endings and the tabs of one
+  browser: nine configs, half a minute in all. Its `SKILL.md` lists each rule with the harm, what the model found and what
+  it covers.
+- **Two faults in the account page's refresh**, both ordinary: a tab says "You're signed out" while the session goes on,
+  and with three tabs the session can end. [Brief 18](../todo/18-the-tabs-of-one-browser-refresh-in-turn.md) has
+  the fix, checked in the model and tried on a copy.
+- **The replays:** `api/src/auth/sessions.replay.test.ts` on the assembled service (7 tests), and one file more than the
+  brief names, `ui/src/lib/session.replay.test.ts`, because those two faults are in the page (3 tests, 2 expected to
+  fail). Each of the seven was seen failing on a copy with its rule broken.
+- **`check:conventions` ends with `check-models.mjs`.** With one line changed in `refresh.ts` it failed and named the
+  file; the line was put back.
+- **`docs/user-flows.md`** has the four charts, each rendered with Mermaid 11.
+
+`npm run check` exits 0: 1502 tests, 10 of them new. No product code changed, and nothing deploys.

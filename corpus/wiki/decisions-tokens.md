@@ -1,6 +1,6 @@
 ---
 summary: The locked calls about sessions and tokens — the short-lived signed access token, the opaque rotating refresh token, introspection-with-cache as the revocation mechanism, why there is no JWT denylist, EdDSA signing held by Ward alone, the two lifetimes that define the logout delay, and the calls settled once these were built: the absolute family lifetime, logout revoking rather than deleting, and the sid claim that makes revocation per-session. Since 2026-10-13 apps no longer read the access token or introspect; the 30 seconds lives on in POST /session-status.
-updated: 2026-11-02
+updated: 2026-12-22
 ---
 
 # Decisions — tokens and sessions
@@ -23,6 +23,9 @@ _2026-09-01, grilled Q6/Q10_ — Three parts, and each one exists for a reason:
   Presenting an already-invalidated refresh token is a **theft signal** and
   kills the entire token family, forcing re-authentication.
 - **Revocation** — a session row marked inactive, not a list of dead tokens.
+- **Checked in every order** (2026-12-22) by [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md): a refresh
+  under way brings no ended session back, and a session has one usable token at most. Two tabs that refresh together can
+  still go wrong in the page ([brief 18](../briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md)).
 
 **Rejected: a denylist table of revoked JWTs**, which was the original ask. A
 JWT's entire value is verifying locally with no lookup; a denylist consulted per

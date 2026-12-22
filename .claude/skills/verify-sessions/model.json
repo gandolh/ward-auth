@@ -1,0 +1,30 @@
+{
+  "covers": [
+    "api/src/auth/refresh.ts",
+    "api/src/db/refresh-tokens.ts",
+    "api/src/features/auth/routes.ts",
+    "api/src/features/admin/accounts.ts",
+    "ui/src/lib/session.ts"
+  ],
+  "runs": {
+    "Sessions.today.cfg": "holds",
+    "Sessions.today-lost-tab.cfg": "ATabThatLostStaysSignedIn",
+    "Sessions.today-three-tabs.cfg": "NoTabEndsTheSessionInTheTenSeconds",
+    "Sessions.looks-again.cfg": "ATabThatLostStaysSignedIn",
+    "Sessions.one-by-one.cfg": "holds",
+    "Sessions.reads-then-spends.cfg": "OneUsableToken",
+    "Sessions.waits-in-the-middle.cfg": "AnEndedSessionStaysEnded",
+    "Sessions.ends-one-token.cfg": "ASignOutIsNotUndone",
+    "Sessions.forgives-always.cfg": "ALateSpentTokenEndsItsSession"
+  },
+  "confirmed": {
+    "code": {
+      "api/src/auth/refresh.ts": "169c7d7e6780447883511354367e88ca38103ed1",
+      "api/src/db/refresh-tokens.ts": "3437a73ccb07b28ee16b816ab63701b8e4b8733d",
+      "api/src/features/auth/routes.ts": "284cc94eb3e67d646b3bd23a4712352c1423a94e",
+      "api/src/features/admin/accounts.ts": "88cf3c5cfd53396b168073c117f0c38b3b3576f0",
+      "ui/src/lib/session.ts": "550648d92e0f42a2b19c9262b1471bd5d5652fc8"
+    },
+    "model": "3ab97e703ef3927656ca7fcc6d81fc9c941e84449416a4e63bc0288e1f977b6e"
+  }
+}

@@ -130,6 +130,13 @@ A wrong or unregistered redirect URI is never redirected to. Ward shows its own
 error page instead, because sending an error to an unregistered URI would be an
 open redirect.
 
+## When a sign-in fails
+
+Ward's log holds one line for each failure the provider answers: the event (`server_error`, `authorization.error`,
+`grant.error`, `end_session.error` or `end_session_confirm.error`), the client id and the reason. `server_error` is
+logged as an error with the exception, `access_denied` and `login_required` at `info`, and the rest as warnings. The
+request's parameters, body, headers and address are left out, and nothing goes to the audit log.
+
 ## The ID token
 
 | Claim | Type | Value |

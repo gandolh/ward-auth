@@ -1,6 +1,7 @@
 import { hkdfSync, type KeyObject } from "node:crypto";
 import type Database from "better-sqlite3";
-import Provider, { interactionPolicy, type Configuration, type KoaContextWithOIDC } from "oidc-provider";
+import type { FastifyBaseLogger } from "fastify";
+import Provider, { interactionPolicy, type errors, type Configuration, type KoaContextWithOIDC } from "oidc-provider";
 
 import { recordAudit } from "../db/audit-log.js";
 import { listFamily, revokeFamily } from "../db/refresh-tokens.js";
@@ -57,9 +58,10 @@ export interface WardProviderOptions {
   db: Database.Database;
   layout: OidcLayout;
   keySet: WardKeySet;
+  log: FastifyBaseLogger;
 }
 
-export function createWardProvider({ db, layout, keySet }: WardProviderOptions): Provider {
+export function createWardProvider({ db, layout, keySet, log }: WardProviderOptions): Provider {
   const policy = interactionPolicy.base();
   const login = policy.get("login");
   if (login === undefined) throw new Error("oidc-provider's base interaction policy has no login prompt");
@@ -170,6 +172,7 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
   const provider = new Provider(layout.issuer, configuration);
 
   provider.proxy = true;
+  logProviderErrors(provider, log);
 
   provider.use(async (ctx: KoaContextWithOIDC, next) => {
     await next();
@@ -180,6 +183,33 @@ export function createWardProvider({ db, layout, keySet }: WardProviderOptions):
   });
 
   return provider;
+}
+
+// The provider answers a failed sign-in itself and only says why in these events. The request's parameters hold codes,
+// assertions and tokens, so the client id is all that is read from them.
+function logProviderErrors(provider: Provider, log: FastifyBaseLogger): void {
+  provider.on("server_error", (ctx, err) => {
+    log.error({ event: "server_error", client: clientOf(ctx), err }, "oidc: request failed");
+  });
+  const refused = (event: string) => (ctx: KoaContextWithOIDC, err: errors.OIDCProviderError) => {
+    const { error, error_description, error_detail } = err;
+    const normal = error === "access_denied" || error === "login_required";
+    log[normal ? "info" : "warn"](
+      { event, client: clientOf(ctx), error, error_description, error_detail },
+      "oidc: request refused",
+    );
+  };
+  provider.on("authorization.error", refused("authorization.error"));
+  provider.on("grant.error", refused("grant.error"));
+  provider.on("end_session.error", refused("end_session.error"));
+  provider.on("end_session_confirm.error", refused("end_session_confirm.error"));
+}
+
+function clientOf(ctx: KoaContextWithOIDC): string | undefined {
+  const known = ctx.oidc?.client?.clientId;
+  if (known !== undefined) return known;
+  const asked: unknown = ctx.oidc?.params?.["client_id"] ?? ctx.query["client_id"];
+  return typeof asked === "string" ? asked.slice(0, 64) : undefined;
 }
 
 function endWardFamily(db: Database.Database, claims: Record<string, unknown>, clientId: string): void {

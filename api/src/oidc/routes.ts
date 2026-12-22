@@ -38,7 +38,7 @@ export async function oidcRoutes(app: FastifyInstance, options: OidcRoutesOption
   const bundle = (): Promise<OidcBundle> => {
     built ??= (async () => {
       const db = options.db ?? (await getDb());
-      const provider = createWardProvider({ db, layout, keySet: await getKeySet() });
+      const provider = createWardProvider({ db, layout, keySet: await getKeySet(), log: app.log });
       const callback = provider.callback();
 
       sweep(db, app);

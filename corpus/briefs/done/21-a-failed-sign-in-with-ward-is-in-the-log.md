@@ -57,3 +57,16 @@ All settled. None is open.
   level `error` and holds its message.
 - A test sends a made-up code, verifier and assertion, and finds none of them in the log.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 21)". Not deployed.
+
+- `logProviderErrors` in `api/src/oidc/provider.ts` listens to the five events; each log line has an `event`, a `client`
+  and, except for `server_error`, `error`, `error_description` and `error_detail`.
+- The tests read the lines pino wrote, for a wrong client key, an unlisted return address, a database error, a cancel,
+  a long unknown client id, and made-up codes, verifiers and assertions, none of which appear.
+- `error_description` is the provider's own text. One of them, `origin … not allowed for client`, quotes the `Origin`
+  header of a cross-origin token request, which no estate app sends.
+- Docs: "When a sign-in fails" on the OIDC page.
+

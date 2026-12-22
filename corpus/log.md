@@ -883,7 +883,7 @@ brief. Nothing was built.
   15 minutes: changing the password or signing out other devices works on a page that was open for a while.
 - [Brief 20](briefs/done/20-back-from-an-app-shows-a-page-that-works.md), Back from an app shows a page that works:
   the Back button after "Sign in with Ward" no longer lands on a dead page.
-- [Brief 21](briefs/todo/21-a-failed-sign-in-with-ward-is-in-the-log.md), A failed sign-in with Ward is in the log:
+- [Brief 21](briefs/done/21-a-failed-sign-in-with-ward-is-in-the-log.md), A failed sign-in with Ward is in the log:
   Ward's log names the reason when an app's sign-in is refused or breaks.
 - [Brief 22](briefs/todo/22-the-console-says-when-a-list-did-not-load.md), The console says when a list did not load:
   a list that failed to load is no longer shown as an empty one.
@@ -915,4 +915,10 @@ wait is five seconds now. The test of a wrong current password starts from a sta
 Pressing Back after signing in to an app with Ward showed a dead "Signing in…" button. The page now loads again and
 says "This sign-in is over", and a used or expired sign-in says so before it asks for a password. Not deployed. See
 [the brief](briefs/done/20-back-from-an-app-shows-a-page-that-works.md).
+
+## [2026-12-22] done | Brief 21: a failed sign-in with Ward is in the log
+
+An app's "Sign in with Ward" that fails (a wrong client key, an unlisted return address, a database error) left only
+"request completed" in Ward's log. It now writes one line naming the app and the reason. Not deployed. See
+[the brief](briefs/done/21-a-failed-sign-in-with-ward-is-in-the-log.md).
 

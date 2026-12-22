@@ -23,6 +23,8 @@ let app: FastifyInstance;
 let db: Database.Database;
 let clientKey: JWK;
 let otherKey: JWK;
+const written: string[] = [];
+const write = process.stdout.write;
 
 let mod: {
   buildApp: typeof import("../app.js").buildApp;
@@ -73,6 +75,11 @@ beforeAll(async () => {
   const { runMigrations } = await import("../db/migrate.js");
   runMigrations(db);
 
+  // pino writes through process.stdout.write when it was replaced before the logger was made
+  process.stdout.write = ((...args: Parameters<typeof write>) => {
+    written.push(String(args[0]));
+    return write.apply(process.stdout, args);
+  }) as typeof write;
   app = await mod.buildApp();
   await app.ready();
 
@@ -101,6 +108,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  process.stdout.write = write;
   await app?.close();
   mod?.connection.closeDb();
   await rm(dir, { recursive: true, force: true });
@@ -931,5 +939,86 @@ describe("the cookie surface the four apps use is unchanged", () => {
       payload: {},
     });
     expect(refreshed.statusCode).toBe(200);
+  });
+});
+
+describe("a sign-in that fails inside the provider is in the log", () => {
+  interface Line {
+    level: number;
+    event?: string;
+    client?: string;
+    error?: string;
+    error_description?: string;
+    error_detail?: string;
+    err?: { message: string };
+  }
+  const INFO = 30;
+  const WARN = 40;
+  const ERROR = 50;
+
+  const lines = (): Line[] =>
+    written
+      .join("")
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as Line)
+      .filter((line) => line.event !== undefined);
+
+  beforeEach(() => {
+    written.length = 0;
+  });
+
+  it("names the app and the reason when its client key is wrong", async () => {
+    const response = await exchange("a-code", "v".repeat(43), await clientAssertion(otherKey));
+    expect(response.statusCode).toBe(401);
+    expect(lines()).toMatchObject([{ level: WARN, event: "grant.error", client: "atrium", error: "invalid_client" }]);
+    expect(lines()[0]!.error_detail).toBe("no applicable key found in the JSON Web Key Set");
+  });
+
+  it("names the app and the reason when the return address is not on its list", async () => {
+    const response = await new Browser().request("GET", startSignIn({ redirect_uri: `${APP_ORIGIN}/elsewhere` }).url);
+    expect(response.statusCode).toBe(400);
+    expect(lines()).toMatchObject([
+      { level: WARN, event: "authorization.error", client: "atrium", error: "invalid_redirect_uri" },
+    ]);
+  });
+
+  it("logs a database error with its message", async () => {
+    db.exec("ALTER TABLE oidc_payloads RENAME TO oidc_payloads_away");
+    try {
+      const response = await new Browser().request("GET", startSignIn().url);
+      expect(response.statusCode).toBe(500);
+    } finally {
+      db.exec("ALTER TABLE oidc_payloads_away RENAME TO oidc_payloads");
+    }
+    expect(lines()).toMatchObject([{ level: ERROR, event: "server_error", client: "atrium" }]);
+    expect(lines()[0]!.err?.message).toContain("oidc_payloads");
+  });
+
+  it("notes a sign-in the person cancels as a normal answer", async () => {
+    const browser = new Browser();
+    const interaction = location(await browser.request("GET", startSignIn().url));
+    await runFlow(browser, { ...startSignIn(), url: `${interaction}/abort` });
+    expect(lines()).toMatchObject([
+      { level: INFO, event: "authorization.error", client: "atrium", error: "access_denied" },
+    ]);
+  });
+
+  it("cuts a client id it does not know to 64 characters", async () => {
+    await new Browser().request("GET", startSignIn({ client_id: "x".repeat(200) }).url);
+    expect(lines().map((line) => line.client)).toEqual(["x".repeat(64)]);
+  });
+
+  it("holds no code, verifier or assertion", async () => {
+    const code = "made-up-code-6f1d0c";
+    const verifier = `made-up-verifier-${"q".repeat(40)}`;
+    const assertion = "made-up-header.made-up-claims.made-up-signature";
+    await exchange(code, verifier, assertion);
+    const real = await clientAssertion();
+    await exchange(code, verifier, real);
+
+    expect(lines().map((line) => line.error)).toEqual(["invalid_request", "invalid_grant"]);
+    const log = written.join("");
+    for (const secret of [code, verifier, assertion, real]) expect(log).not.toContain(secret);
   });
 });

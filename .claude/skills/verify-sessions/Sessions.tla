@@ -25,7 +25,10 @@ CONSTANTS
   Losing,      \* readSession in the page, after a refused refresh:
                \*   "gives up"     asks /session, and says "You're signed out" whatever it answers (the code today)
                \*   "looks again"  believes the answer
-  OneByOne     \* TRUE: the tabs of a browser take turns in readSession (the code today). FALSE: they don't
+  OneByOne,    \* TRUE: the tabs of a browser take turns in readSession (the code today). FALSE: they don't
+  WaitsTooLong \* readInTurn, after five seconds of waiting for the turn:
+               \*   "only asks"   asks /session and never refreshes (the code today)
+               \*   "refreshes"   reads and refreshes out of turn
 
 Browsers == {"here", "there"}
 Tabs == HereTabs \cup ThereTabs
@@ -84,6 +87,15 @@ ReadSessionState(t) ==
      ELSE /\ tab' = [tab EXCEPT ![t] = "inactive"]
           /\ turn' = IF OneByOne THEN [turn EXCEPT ![At(t)] = t] ELSE turn
   /\ UNCHANGED <<tokens, young, disabled, cookie, access, shown, reply, ended, lateShow, tooStrict>>
+
+(* readInTurn(), look(): the wait for another tab's turn ran out. "only asks" shows the account or says Ward is *)
+(* unreachable. "refreshes" goes on to read() without the turn.                                                  *)
+GivesUpWaiting(t) ==
+  /\ tab[t] = "loading"
+  /\ OneByOne /\ turn[At(t)] \notin {Nobody, t}
+  /\ tab' = [tab EXCEPT ![t] = IF SessionAnswers(At(t)) THEN "account"
+                               ELSE IF WaitsTooLong = "only asks" THEN "unreachable" ELSE "inactive"]
+  /\ UNCHANGED <<tokens, young, disabled, cookie, access, shown, reply, turn, ended, lateShow, tooStrict>>
 
 (* read(): refresh(). The browser puts the cookie of this moment on the request. POST /refresh looks the *)
 (* token up and signs the access token before rotateRefreshToken: all of that is "asking".               *)
@@ -177,9 +189,9 @@ ReadSessionStateAgain(t) ==
   /\ UNCHANGED <<tokens, young, disabled, cookie, access, shown, reply, ended, lateShow, tooStrict>>
 
 (* A tab that shows the account reads the session again: the person comes back and it loads, or a button on it is *)
-(* refused and withSession calls readSession.                                                                      *)
+(* refused and withSession calls readSession. A tab that says Ward is unreachable can be loaded again too.          *)
 Reload(t) ==
-  /\ tab[t] = "account"
+  /\ tab[t] \in {"account", "unreachable"}
   /\ tab' = [tab EXCEPT ![t] = "loading"]
   /\ UNCHANGED <<tokens, young, disabled, cookie, access, shown, reply, turn, ended, lateShow, tooStrict>>
 
@@ -249,13 +261,14 @@ TenSecondsPass ==
 (* The access cookies run out. No request takes that long, so no tab is in the middle of one. *)
 FifteenMinutesPass ==
   /\ \E b \in Browsers : access[b]
-  /\ \A t \in Tabs : tab[t] \in {"loading", "account", "signed out", "left"}
+  /\ \A t \in Tabs : tab[t] \in {"loading", "account", "unreachable", "signed out", "left"}
   /\ access' = [b \in Browsers |-> FALSE]
   /\ young' = [b \in Browsers |-> FALSE]
   /\ UNCHANGED <<tokens, disabled, cookie, tab, shown, reply, turn, ended, lateShow, tooStrict>>
 
 Next ==
   \/ \E t \in Tabs : ReadSessionState(t)
+  \/ \E t \in Tabs : GivesUpWaiting(t)
   \/ \E t \in Tabs : Refresh(t)
   \/ \E t \in Tabs : RotateRefreshToken(t)
   \/ \E t \in Tabs : SecondHalfOfTheRotation(t)

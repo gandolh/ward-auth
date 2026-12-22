@@ -157,14 +157,13 @@ export function createWardProvider({ db, layout, keySet, log }: WardProviderOpti
     },
 
     renderError: async (ctx, out) => {
+      const description = clip(out.error_description);
       ctx.type = "html";
       ctx.body = plainPage(
         "Ward could not finish this sign-in",
         `<p>Go back to the app and start again. If it keeps happening, the app's
   sign-in settings at Ward need a look.</p>
-  <p><code>${escapeHtml(out.error)}</code>${
-    out.error_description === undefined ? "" : `: ${escapeHtml(out.error_description)}`
-  }</p>`,
+  <p><code>${escapeHtml(out.error)}</code>${description === undefined ? "" : `: ${escapeHtml(description)}`}</p>`,
       );
     },
   };
@@ -185,6 +184,9 @@ export function createWardProvider({ db, layout, keySet, log }: WardProviderOpti
   return provider;
 }
 
+// A description can repeat what a request sent, so the page and the log take only the start of it.
+const clip = (description: string | undefined): string | undefined => description?.slice(0, 200);
+
 // The provider answers a failed sign-in itself and only says why in these events. The request's parameters hold codes,
 // assertions and tokens, so the client id is all that is read from them.
 function logProviderErrors(provider: Provider, log: FastifyBaseLogger): void {
@@ -195,7 +197,7 @@ function logProviderErrors(provider: Provider, log: FastifyBaseLogger): void {
     const { error, error_description, error_detail } = err;
     const normal = error === "access_denied" || error === "login_required";
     log[normal ? "info" : "warn"](
-      { event, client: clientOf(ctx), error, error_description, error_detail },
+      { event, client: clientOf(ctx), error, error_description: clip(error_description), error_detail },
       "oidc: request refused",
     );
   };

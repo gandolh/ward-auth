@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type Provider from "oidc-provider";
+import { errors, type default as Provider } from "oidc-provider";
 import { z } from "zod";
 
 import { REFRESH_COOKIE_NAME, readCookie } from "../auth/cookie.js";
@@ -39,7 +39,8 @@ export async function interactionRoutes(
         return undefined;
       }
       return details;
-    } catch {
+    } catch (error) {
+      if (!(error instanceof errors.SessionNotFound)) throw error;
       await expired(reply);
       return undefined;
     }

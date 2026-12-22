@@ -65,7 +65,7 @@ describe("withSession", () => {
     expect(server.count("/refresh")).toBe(1);
   });
 
-  it("does not send a wrong current password twice", async () => {
+  it("sends a wrong current password once more after renewing the session, and no more", async () => {
     const server = ward();
     const refused = withSession(() => changeOwnPassword("wrong", "a-new-password"));
     await expect(refused).rejects.toMatchObject({ code: "invalid_credentials" });
@@ -74,28 +74,36 @@ describe("withSession", () => {
 });
 
 describe("readSession", () => {
-  it("reads out of turn when another tab holds the turn for too long", { timeout: 8_000 }, async () => {
-    ward();
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let granted = () => {};
-    const holding = new Promise<void>((resolve) => {
-      granted = resolve;
-    });
-    const otherTab = navigator.locks.request("ward-session", () => {
-      granted();
-      return held;
-    });
-    await holding;
-    try {
-      await expect(readSession()).resolves.toMatchObject({ status: "signed-in", username: "alice" });
-    } finally {
-      release();
-      await otherTab;
-    }
-  });
+  it.each([
+    ["an active session", { anotherTabRenewed: true }, { status: "signed-in", username: "alice" }],
+    ["a session that needs a refresh", {}, { status: "unreachable" }],
+  ])(
+    "only asks, when another tab holds the turn for too long, with %s",
+    { timeout: 8_000 },
+    async (_, options, shown) => {
+      const server = ward(options);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let granted = () => {};
+      const holding = new Promise<void>((resolve) => {
+        granted = resolve;
+      });
+      const otherTab = navigator.locks.request("ward-session", () => {
+        granted();
+        return held;
+      });
+      await holding;
+      try {
+        await expect(readSession()).resolves.toMatchObject(shown);
+        expect(server.count("/refresh")).toBe(0);
+      } finally {
+        release();
+        await otherTab;
+      }
+    },
+  );
 
   it("still renews in a browser without Web Locks", async () => {
     ward();

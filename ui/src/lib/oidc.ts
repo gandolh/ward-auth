@@ -38,6 +38,7 @@ export function useInteractionClient(uid: string | undefined): InteractionLookup
     void fetch(`${interactionResumeUrl(uid)}/client`, {
       credentials: "same-origin",
       headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(4_000),
     })
       .then(async (response): Promise<InteractionLookup> => {
         if (response.status === 400) return "over";

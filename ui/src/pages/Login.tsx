@@ -136,6 +136,20 @@ export function Login(): React.JSX.Element {
     );
   }
 
+  if (waiting) {
+    return (
+      <Threshold
+        heading={heading}
+        lede="One moment."
+        footer={
+          <a className={footLink} href={interactionAbortUrl(interaction)}>
+            Back to the app
+          </a>
+        }
+      />
+    );
+  }
+
   return (
     <Threshold
       heading={heading}

@@ -1,10 +1,14 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type Database from "better-sqlite3";
-import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, LightMyRequestResponse } from "fastify";
 import { SignJWT, createLocalJWKSet, decodeJwt, importJWK, jwtVerify, type JWK } from "jose";
+import { errors } from "oidc-provider";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { DENIAL_DESCRIPTIONS } from "./denials.js";
@@ -993,6 +997,49 @@ describe("a sign-in that fails inside the provider is in the log", () => {
     }
     expect(lines()).toMatchObject([{ level: ERROR, event: "server_error", client: "atrium" }]);
     expect(lines()[0]!.err?.message).toContain("oidc_payloads");
+  });
+
+  it("answers a server error, not an expired sign-in, when the sign-in cannot be read", async () => {
+    const browser = new Browser();
+    const interaction = location(await browser.request("GET", startSignIn().url));
+    db.exec("ALTER TABLE oidc_payloads RENAME TO oidc_payloads_away");
+    try {
+      const response = await browser.request("GET", `${interaction}/client`);
+      expect(response.statusCode).toBe(500);
+      expect(response.json()).toEqual({ error: "internal" });
+    } finally {
+      db.exec("ALTER TABLE oidc_payloads_away RENAME TO oidc_payloads");
+    }
+    expect(written.join("")).toContain("no such table: oidc_payloads");
+  });
+
+  it("shows and logs only the first 200 characters of a refusal's description", async () => {
+    const { createWardProvider } = await import("./provider.js");
+    const { oidcLayout } = await import("./layout.js");
+    const { loadKeySet } = await import("../tokens/keys.js");
+    const logged: { error_description?: string }[] = [];
+    const log = { info: () => {}, warn: (line: object) => logged.push(line), error: () => {} };
+    const provider = createWardProvider({
+      db,
+      layout: oidcLayout(ISSUER, UI),
+      keySet: await loadKeySet(process.env["WARD_SIGNING_KEY_PATH"]!),
+      log: log as unknown as FastifyBaseLogger,
+    });
+    provider.Client.find = () => Promise.reject(new errors.InvalidRequest("x".repeat(500)));
+    const handle = provider.callback();
+    const server = createServer((req, res) => {
+      void handle(req, res);
+    }).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${port}/auth?client_id=a`, { headers: { accept: "text/html" } });
+      const page = await response.text();
+      expect(page).toContain(`: ${"x".repeat(200)}</p>`);
+      expect(logged.map((line) => line.error_description)).toEqual(["x".repeat(200)]);
+    } finally {
+      server.close();
+    }
   });
 
   it("notes a sign-in the person cancels as a normal answer", async () => {

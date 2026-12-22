@@ -74,7 +74,11 @@ class Browser {
   }
 
   /** Runs the tabs' requests in the given order. A step outside the list runs when no listed one is waiting. */
-  async run(tabs: Promise<Session>[], order: readonly string[]): Promise<Session["status"][]> {
+  async run(
+    tabs: Promise<Session>[],
+    order: readonly string[],
+    held: (step: string) => boolean = () => false,
+  ): Promise<Session["status"][]> {
     let open = true;
     const shown = Promise.all(tabs).finally(() => {
       open = false;
@@ -82,7 +86,7 @@ class Browser {
     const rank = ({ name }: Step): number => (order.includes(name) ? order.indexOf(name) : order.length);
     while (open) {
       await new Promise((resolve) => setImmediate(resolve));
-      const next = [...this.waiting].sort((a, b) => rank(a) - rank(b))[0];
+      const next = this.waiting.filter((step) => !held(step.name)).sort((a, b) => rank(a) - rank(b))[0];
       if (next === undefined) continue;
       this.waiting.splice(this.waiting.indexOf(next), 1);
       next.run();
@@ -138,4 +142,19 @@ describe("a third tab refreshes with the new token before the second tab's reque
     await browser.run(tabs, order);
     expect(browser.sessionLive).toBe(true);
   });
+});
+
+describe("a tab waits more than five seconds for a tab whose requests are slow", () => {
+  it(
+    "ATabThatLostStaysSignedIn: it asks and spends no token, and the slow tab renews",
+    { timeout: 8_000 },
+    async () => {
+      const { browser, tabs } = await openTabs(2);
+      const [second] = await browser.run([tabs[1]!], [], (step) => step.startsWith("tab 1 "));
+      expect(second).toBe("unreachable");
+      expect(browser.newest).toBe(1);
+      await expect(browser.run([tabs[0]!], [])).resolves.toEqual(["signed-in"]);
+      expect(browser.sessionLive).toBe(true);
+    },
+  );
 });

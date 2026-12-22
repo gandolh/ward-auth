@@ -54,10 +54,18 @@ async function read(): Promise<Session> {
   }
 }
 
+// A tab that gave up waiting for its turn may be holding the token another tab is about to replace, so it asks only.
+async function look(): Promise<Session> {
+  try {
+    return fromSessionResult(await readSessionState()) ?? { status: "unreachable" };
+  } catch {
+    return { status: "unreachable" };
+  }
+}
+
 // The tabs of a browser share one refresh cookie, so they take turns: a tab that waited finds the session renewed and
-// doesn't refresh. Without Web Locks, or after five seconds of waiting, it reads out of turn. Ward forgives a token
-// that was just replaced for ten seconds (REFRESH_RACE_GRACE_SECONDS), so the wait ends well inside that grace: a tab
-// that reads out of turn then still shows a token Ward won't end the session for.
+// doesn't refresh. After five seconds of waiting it only asks GET /session: it shows the account when the session is
+// active, and says Ward is unreachable when it isn't. Without Web Locks a tab reads and refreshes out of turn.
 async function readInTurn(): Promise<Session> {
   if (!("locks" in navigator)) return read();
   let started = false;
@@ -68,7 +76,7 @@ async function readInTurn(): Promise<Session> {
     });
   } catch (error) {
     if (started) throw error;
-    return read();
+    return look();
   }
 }
 

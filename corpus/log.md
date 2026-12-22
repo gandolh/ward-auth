@@ -928,3 +928,10 @@ A failed grants list read as "Nobody", a failed app list left an empty choice, a
 asked for a password without saying why. Each now says what didn't load, and the two lists have "Try again". Not
 deployed. See [the brief](briefs/done/22-the-console-says-when-a-list-did-not-load.md).
 
+
+## [2026-12-22] fix | A slow tab, a silent Ward and a failed read each say so
+
+A tab that waited five seconds for its turn now only asks whether the session is active: it never refreshes out of turn.
+A sign-in page whose app lookup gets no answer in four seconds shows the form, and says "One moment." until then. An
+interaction that can't be read is a server error, and "This sign-in has expired" is kept for one that is over. A
+refusal's description is cut to 200 characters in the page and the log. Not deployed.

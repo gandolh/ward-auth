@@ -28,7 +28,10 @@ every ending revokes the whole session. Four configs break one of these rules ea
 - `Sessions.forgives-always.cfg`: a lost race that is forgiven however old the next token is.
 
 The last two broke in the account page until 2026-12-22, when its tabs began to take turns in `readSession`
-(`readInTurn`, with a Web Lock). The `today` configs hold with `OneByOne = TRUE`.
+(`readInTurn`, with a Web Lock). The `today` configs hold with `OneByOne = TRUE` and `WaitsTooLong = "only asks"`: a tab
+that waited more than five seconds for its turn asks `/session` and spends no token.
+`Sessions.waits-and-refreshes.cfg` shows why: a tab that reads out of turn and refreshes breaks
+`ATabThatLostStaysSignedIn`.
 
 - **`ATabThatLostStaysSignedIn`.** Two tabs came back after more than 15 minutes and refreshed with one token. Ward
   refuses the second one and leaves the session alone, but `readSession` ignores what `/session` answers after a refused
@@ -69,5 +72,4 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - Left out: an answer that gets lost, a tab closed during its refresh, two refresh cookies in one request, the 30-day
   limit, and two refreshes in the same millisecond.
 - Also left out: a password change, which moves the browser to a new session.
-- Also left out: a tab that waited more than five seconds for its turn, and a browser without Web Locks. Both read out
-  of turn, so both broken rules can happen to them.
+- Also left out: a browser without Web Locks. Its tabs read out of turn, so both broken rules can happen to them.

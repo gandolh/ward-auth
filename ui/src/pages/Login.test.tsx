@@ -59,7 +59,20 @@ describe("a sign-in for an app", () => {
 
   it("asks for no password before Ward has said whether the sign-in is over", () => {
     open(() => new Promise<Response>(() => {}));
+    expect(screen.getByText("One moment.")).toBeTruthy();
     expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("shows the form without the app's name when Ward never answers", { timeout: 8_000 }, async () => {
+    const silent = (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("timed out", "TimeoutError"));
+        });
+      });
+    open(silent as () => Promise<Response>);
+    expect(await screen.findByLabelText("Password", {}, { timeout: 6_000 })).toBeTruthy();
+    expect(heading()).toBe("Sign in");
   });
 });
 

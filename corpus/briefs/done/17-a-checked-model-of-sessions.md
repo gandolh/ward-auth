@@ -140,7 +140,7 @@ and no new finding.
   browser: nine configs, half a minute in all. Its `SKILL.md` lists each rule with the harm, what the model found and what
   it covers.
 - **Two faults in the account page's refresh**, both ordinary: a tab says "You're signed out" while the session goes on,
-  and with three tabs the session can end. [Brief 18](../todo/18-the-tabs-of-one-browser-refresh-in-turn.md) has
+  and with three tabs the session can end. [Brief 18](18-the-tabs-of-one-browser-refresh-in-turn.md) has
   the fix, checked in the model and tried on a copy.
 - **The replays:** `api/src/auth/sessions.replay.test.ts` on the assembled service (7 tests), and one file more than the
   brief names, `ui/src/lib/session.replay.test.ts`, because those two faults are in the page (3 tests, 2 expected to

@@ -25,7 +25,7 @@ CONSTANTS
   Losing,      \* readSession in the page, after a refused refresh:
                \*   "gives up"     asks /session, and says "You're signed out" whatever it answers (the code today)
                \*   "looks again"  believes the answer
-  OneByOne     \* TRUE: the tabs of a browser take turns in readSession. FALSE: they don't (the code today)
+  OneByOne     \* TRUE: the tabs of a browser take turns in readSession (the code today). FALSE: they don't
 
 Browsers == {"here", "there"}
 Tabs == HereTabs \cup ThereTabs
@@ -75,7 +75,7 @@ Settles(t, page) ==
   /\ tab' = [tab EXCEPT ![t] = page]
   /\ turn' = IF turn[At(t)] = t THEN [turn EXCEPT ![At(t)] = Nobody] ELSE turn
 
-(* ui/src/lib/session.ts, read(): the first GET /session. *)
+(* ui/src/lib/session.ts, readInTurn() and read(): the tab gets its turn and asks GET /session. *)
 ReadSessionState(t) ==
   /\ tab[t] = "loading"
   /\ OneByOne => turn[At(t)] = Nobody

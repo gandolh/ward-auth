@@ -62,3 +62,19 @@ All settled. None is open.
 - `check-models.mjs run` gives the recorded result for every config, with every `today` config holding.
 - In a browser: two tabs on the account page with only the refresh cookie left, loaded together, both show the account.
 - `npm run check` exits 0. Deploy step: `ward deploy`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 18)". Not deployed.
+
+- **`readSession` takes a turn.** `readInTurn` in `ui/src/lib/session.ts` runs `read()` inside the `ward-session` Web
+  Lock. Without Web Locks, or after ten seconds of waiting, it reads out of turn.
+- **The replays** pass without `.fails`, and both failed again with the lock taken out.
+- **The model:** the three `today` configs have `OneByOne = TRUE` and hold. `Sessions.looks-again.cfg` keeps
+  `OneByOne = FALSE` and still breaks. The skill says what the model leaves out: a ten-second wait that ran out, and a
+  browser without Web Locks.
+- **In a browser,** against a local Ward with a made-up account: two tabs loaded together with only the refresh cookie
+  left both showed the account, with one refresh, three times out of three.
+- `docs/user-flows.md` lost the red state from "A tab that comes back after a long time".
+
+Deploy: `node cli.ts ward deploy`, from the vps-deploy checkout.

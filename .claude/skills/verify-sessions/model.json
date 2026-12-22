@@ -8,8 +8,8 @@
   ],
   "runs": {
     "Sessions.today.cfg": "holds",
-    "Sessions.today-lost-tab.cfg": "ATabThatLostStaysSignedIn",
-    "Sessions.today-three-tabs.cfg": "NoTabEndsTheSessionInTheTenSeconds",
+    "Sessions.today-lost-tab.cfg": "holds",
+    "Sessions.today-three-tabs.cfg": "holds",
     "Sessions.looks-again.cfg": "ATabThatLostStaysSignedIn",
     "Sessions.one-by-one.cfg": "holds",
     "Sessions.reads-then-spends.cfg": "OneUsableToken",
@@ -23,8 +23,8 @@
       "api/src/db/refresh-tokens.ts": "3437a73ccb07b28ee16b816ab63701b8e4b8733d",
       "api/src/features/auth/routes.ts": "284cc94eb3e67d646b3bd23a4712352c1423a94e",
       "api/src/features/admin/accounts.ts": "88cf3c5cfd53396b168073c117f0c38b3b3576f0",
-      "ui/src/lib/session.ts": "550648d92e0f42a2b19c9262b1471bd5d5652fc8"
+      "ui/src/lib/session.ts": "09a13c38ab68dbe3da975231a0d14f8da1821d60"
     },
-    "model": "3ab97e703ef3927656ca7fcc6d81fc9c941e84449416a4e63bc0288e1f977b6e"
+    "model": "0dc695a12059a74031ed88bce10536be578cae5a9a881754438e8e0f5df97c06"
   }
 }

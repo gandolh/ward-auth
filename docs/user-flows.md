@@ -136,7 +136,6 @@ stateDiagram-v2
   s1: Your account
   s2: Still Loading, while the page renews the session
   s3: Ward isn't answering. Your session is probably fine
-  s4: You're signed out, but the session goes on
   s5: You're signed out here, in your other tabs and in the apps
   s6: You're signed out
   [*] --> s0
@@ -146,18 +145,13 @@ stateDiagram-v2
   s1 --> s0: you go away and come back
   s2 --> s1: Ward gives the page a new token
   s2 --> s3: Ward doesn't answer
-  s2 --> s4: another tab used this token less than 10 seconds ago
   s2 --> s5: this token was used more than 10 seconds ago
   s2 --> s6: the session was ended, or it is 30 days old
   s3 --> s0: you press Try again
-  s4 --> s0: you load the page again
-  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
-  class s4 breaks
 ```
 
-The red state is a mistake in the page: another tab renewed the session a moment earlier, and this one says it is over.
-[Brief 18](../corpus/briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md) closes it. A token that was used more than
-ten seconds ago looks like a copied one, so Ward ends the session everywhere. That is on purpose.
+The tabs of one browser take turns here, so a second tab finds the session already renewed. A token that was used more
+than ten seconds ago looks like a copied one, so Ward ends the session everywhere. That is on purpose.
 
 Left out: three tabs at once, cookies that the browser deleted, and an app's own tab, which asks Ward as in the flows
 above.

@@ -27,16 +27,17 @@ every ending revokes the whole session. Four configs break one of these rules ea
 - `Sessions.ends-one-token.cfg`: a sign-out that revokes the token it was shown and not the session.
 - `Sessions.forgives-always.cfg`: a lost race that is forgiven however old the next token is.
 
-The last two break in the account page. Both were replayed on its code, and
-[brief 18](../../../corpus/briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md) has the fix.
+The last two broke in the account page until 2026-12-22, when its tabs began to take turns in `readSession`
+(`readInTurn`, with a Web Lock). The `today` configs hold with `OneByOne = TRUE`.
 
-- **`ATabThatLostStaysSignedIn`.** Two tabs come back after more than 15 minutes and refresh with one token. Ward refuses
-  the second one and leaves the session alone, but `readSession` ignores what `/session` answers after a refused refresh.
-  Believing that answer is not enough (`Sessions.looks-again.cfg`): the refusal can arrive before the first tab's cookies.
-- **`NoTabEndsTheSessionInTheTenSeconds`.** With a third tab, the second tab's request can arrive when the new token has
-  been spent too. Ward then ends the session, as it should: it can't tell this from a copied token.
+- **`ATabThatLostStaysSignedIn`.** Two tabs came back after more than 15 minutes and refreshed with one token. Ward
+  refuses the second one and leaves the session alone, but `readSession` ignores what `/session` answers after a refused
+  refresh. Believing that answer is not enough (`Sessions.looks-again.cfg`, without the turns): the refusal can arrive
+  before the first tab's cookies.
+- **`NoTabEndsTheSessionInTheTenSeconds`.** With a third tab, the second tab's request could arrive when the new token
+  had been spent too. Ward then ends the session, as it should: it can't tell this from a copied token.
 
-`Sessions.one-by-one.cfg` holds for all six: the tabs of one browser take turns.
+`Sessions.one-by-one.cfg` holds for all six with three tabs of one browser.
 
 ## Run it
 
@@ -58,9 +59,6 @@ names the rule its bug breaks. It turns red once the bug is gone.
 3. `node vendor/house-style/bin/check-models.mjs sync verify-sessions` records the files' contents once every run gives
    its recorded result. Run it only after steps 1 and 2.
 
-When brief 18 is built: remove `.fails` from the two tests, set `OneByOne = TRUE` in the `today` configs and their
-results to `holds`, move "(the code today)" in the model, and keep one config with `OneByOne = FALSE` that still breaks.
-
 ## What it covers
 
 - Two open sessions of one account: a browser with two tabs and a second device with one, three tokens for each session.
@@ -70,3 +68,5 @@ results to `holds`, move "(the code today)" in the model, and keep one config wi
 - Time is two events: ten seconds pass, fifteen minutes pass. The second one never happens in the middle of a request.
 - Left out: an answer that gets lost, a tab closed during its refresh, two refresh cookies in one request, the 30-day
   limit, and two refreshes in the same millisecond.
+- Also left out: a tab that waited more than ten seconds for its turn, and a browser without Web Locks. Both read out
+  of turn, so both broken rules can happen to them.

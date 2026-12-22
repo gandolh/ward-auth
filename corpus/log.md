@@ -872,7 +872,7 @@ From a dependency audit. `koa` 3.2.1 to 3.3.1, under `oidc-provider` (GHSA-hmmp-
 
 ## [2026-12-22] done | Brief 17: a checked model of the refresh tokens, and charts of the main flows
 
-`verify-sessions` describes the refresh, the sign-out and the console's endings in TLA+, and TLC tries every order of their steps. `check:conventions` fails when that code changes under the model (house-style 1.11.0). Replays run the same steps on the real routes and on the account page. Two faults in the page's own refresh became [brief 18](briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md). `docs/user-flows.md` draws the four main flows. 1502 tests (10 new); no product code changed. See [the brief](briefs/done/17-a-checked-model-of-sessions.md).
+`verify-sessions` describes the refresh, the sign-out and the console's endings in TLA+, and TLC tries every order of their steps. `check:conventions` fails when that code changes under the model (house-style 1.11.0). Replays run the same steps on the real routes and on the account page. Two faults in the page's own refresh became [brief 18](briefs/done/18-the-tabs-of-one-browser-refresh-in-turn.md). `docs/user-flows.md` draws the four main flows. 1502 tests (10 new); no product code changed. See [the brief](briefs/done/17-a-checked-model-of-sessions.md).
 
 ## [2026-12-22] todo | Briefs 19 to 26 filed: a deeper improvements sweep
 
@@ -895,3 +895,8 @@ brief. Nothing was built.
   session and confirmation rows are deleted every ten minutes, as the docs say.
 - [Brief 26](briefs/todo/26-the-consoles-tables-keep-words-whole.md), The console's tables keep words whole on a
   phone: app names, roles and long usernames stay readable on a phone.
+
+## [2026-12-22] done | Brief 18: the tabs of one browser refresh in turn
+
+Two tabs on the account page, back after more than 15 minutes, both show the account: they take turns through a Web Lock, so only the first one refreshes. The two expected failures in the replay now pass, and the checked model's `today` configs hold. Not deployed. See [the brief](briefs/done/18-the-tabs-of-one-browser-refresh-in-turn.md).
+

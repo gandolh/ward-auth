@@ -54,8 +54,24 @@ async function read(): Promise<Session> {
   }
 }
 
+// The tabs of a browser share one refresh cookie, so they take turns: a tab that waited finds the session renewed and
+// doesn't refresh. Without Web Locks, or after ten seconds of waiting, it reads out of turn.
+async function readInTurn(): Promise<Session> {
+  if (!("locks" in navigator)) return read();
+  let started = false;
+  try {
+    return await navigator.locks.request("ward-session", { signal: AbortSignal.timeout(10_000) }, () => {
+      started = true;
+      return read();
+    });
+  } catch (error) {
+    if (started) throw error;
+    return read();
+  }
+}
+
 export function readSession(): Promise<Session> {
-  inFlight ??= read().finally(() => {
+  inFlight ??= readInTurn().finally(() => {
     inFlight = undefined;
   });
   return inFlight;

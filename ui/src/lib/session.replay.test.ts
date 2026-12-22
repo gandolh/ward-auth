@@ -122,7 +122,7 @@ describe("two tabs come back after a long time and refresh with one token", () =
     expect(browser.sessionLive).toBe(true);
   });
 
-  it.fails("ATabThatLostStaysSignedIn: the second tab shows the account too", async () => {
+  it("ATabThatLostStaysSignedIn: the second tab shows the account too", async () => {
     const { browser, tabs } = await openTabs(2);
     const [, shown] = await browser.run(tabs, order);
     expect(shown).toBe("signed-in");
@@ -133,7 +133,7 @@ describe("a third tab refreshes with the new token before the second tab's reque
   const third = reads(3);
   const order = [...reads(1), ...reads(2), third[0], ...refreshes(1), third[1], ...refreshes(3), ...refreshes(2)];
 
-  it.fails("NoTabEndsTheSessionInTheTenSeconds: the session goes on", async () => {
+  it("NoTabEndsTheSessionInTheTenSeconds: the session goes on", async () => {
     const { browser, tabs } = await openTabs(3);
     await browser.run(tabs, order);
     expect(browser.sessionLive).toBe(true);

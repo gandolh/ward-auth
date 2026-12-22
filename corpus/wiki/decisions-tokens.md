@@ -24,8 +24,8 @@ _2026-09-01, grilled Q6/Q10_ — Three parts, and each one exists for a reason:
   kills the entire token family, forcing re-authentication.
 - **Revocation** — a session row marked inactive, not a list of dead tokens.
 - **Checked in every order** (2026-12-22) by [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md): a refresh
-  under way brings no ended session back, and a session has one usable token at most. Two tabs that refresh together can
-  still go wrong in the page ([brief 18](../briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md)).
+  under way brings no ended session back, and a session has one usable token at most. The tabs of one browser take
+  turns in the page's refresh (a Web Lock), so two that come back together don't refresh with one token.
 
 **Rejected: a denylist table of revoked JWTs**, which was the original ask. A
 JWT's entire value is verifying locally with no lookup; a denylist consulted per

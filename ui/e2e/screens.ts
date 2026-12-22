@@ -38,7 +38,7 @@ export const SCREENS: Screen[] = [
     stub: { console: true },
     console: true,
     act: async (page) => {
-      await page.getByRole("button", { name: "Delete alex" }).click();
+      await page.getByRole("button", { name: "Delete this account" }).click();
       await page.getByRole("alertdialog").waitFor();
     },
     windowShot: true,

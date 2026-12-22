@@ -32,7 +32,7 @@ export const main = "wc-main min-w-0 flex-1 px-8 pt-8 pb-10 max-console:px-4 max
 export const mainInner = "max-w-ward";
 
 export const head =
-  "mb-3 flex flex-wrap items-center gap-4 [&>h1]:text-xl [&>h1]:font-bold [&>h1]:tracking-[-0.01em] max-console:mb-2";
+  "mb-3 flex flex-wrap items-center gap-4 [&>h1]:text-xl [&>h1]:font-bold [&>h1]:tracking-[-0.01em] [&>h1]:min-w-0 [&>h1]:wrap-anywhere max-console:mb-2";
 
 export const headActions = "ml-auto flex gap-2";
 
@@ -40,7 +40,8 @@ export const lede = "mb-6 max-w-[36rem] text-sm text-ward-text-muted max-console
 
 export const back = "mb-3 inline-block text-sm";
 
-export const id = "font-ward-mono text-sm text-ward-text-muted wrap-anywhere";
+// A long id in a sentence breaks so the page stays in the screen. In a table it stays whole and the table scrolls.
+export const id = "font-ward-mono text-sm text-ward-text-muted wrap-anywhere [table_&]:wrap-normal";
 
 export const sr = "sr-only";
 
@@ -49,7 +50,8 @@ export const panel =
 
 export const panelNote = "mb-4 max-w-[68ch] text-sm text-ward-text-muted last:mb-0";
 
-export const tableScroll = "overflow-x-auto";
+// relative, so that a screen-reader-only label in a far column stays inside the box and doesn't widen the page
+export const tableScroll = "relative overflow-x-auto";
 
 export const table =
   "w-full border-collapse text-sm " +
@@ -79,7 +81,7 @@ export const accountList = "ward-list:hidden";
 export const accountRow =
   "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-ward-border px-4 pt-2 pb-3 [grid-template-areas:'name_when_state'_'id_id_act'] last:border-b-0 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:pt-1 max-sm:[grid-template-areas:'name_state'_'id_id'_'when_act']";
 
-export const rowName = "flex min-h-11 items-center font-bold [grid-area:name]";
+export const rowName = "flex min-h-11 min-w-0 items-center font-bold wrap-anywhere [grid-area:name]";
 
 export const rowState = "text-right [grid-area:state]";
 
@@ -142,7 +144,7 @@ export const btnLink = "cursor-pointer bg-transparent p-0 text-sm text-ward-acce
 export const actions = "flex flex-wrap items-center gap-3";
 
 export const alert =
-  "mb-4 rounded-ward border border-ward-border-strong px-4 py-3 text-sm " +
+  "mb-4 wrap-anywhere rounded-ward border border-ward-border-strong px-4 py-3 text-sm " +
   "data-[tone=error]:border-ward-danger/40 data-[tone=error]:bg-ward-danger-surface data-[tone=error]:text-ward-danger " +
   "data-[tone=notice]:border-ward-notice data-[tone=notice]:bg-ward-notice-surface " +
   "data-[tone=done]:bg-ward-surface-sunken data-[tone=done]:text-ward-text-muted " +
@@ -160,7 +162,7 @@ export const action = "block font-ward-mono text-xs text-ward-text-faint";
 
 export const auditWhy = "mt-1 max-w-[74ch] text-xs text-ward-text-muted";
 
-export const detail = "mt-1 font-ward-mono text-xs whitespace-pre-wrap text-ward-text-muted wrap-anywhere";
+export const detail = "mt-1 font-ward-mono text-xs whitespace-pre text-ward-text-muted";
 
 export const gateInner =
   "mx-auto grid flex-1 grid-cols-[minmax(0,26rem)_minmax(0,30rem)] content-start gap-8 px-6 py-12 max-console:grid-cols-[minmax(0,34rem)]";
@@ -174,9 +176,11 @@ export const dialogBackdrop = "fixed inset-0 z-overlay bg-black/60";
 
 export const dialog =
   "fixed top-1/2 left-1/2 z-dialog max-h-[calc(100dvh-3rem)] w-[calc(100vw-3rem)] max-w-[34rem] -translate-x-1/2 -translate-y-1/2 overflow-y-auto " +
-  "rounded-lg border border-ward-border-strong bg-ward-surface p-6 font-ward text-ward-text shadow-ward-lg " +
+  "rounded-lg border border-ward-border-strong bg-ward-surface p-6 font-ward wrap-anywhere text-ward-text shadow-ward-lg " +
   "[&_p]:mb-3 [&_p]:max-w-[62ch] [&_p]:text-sm [&_p]:text-ward-text-muted";
 
 export const dialogTitle = "mb-3 text-lg font-bold";
 
-export const dialogActions = "mt-6 flex justify-end gap-3";
+// The confirming button can name an account: it wraps, and Cancel keeps its width.
+export const dialogActions =
+  "mt-6 flex items-end justify-end gap-3 [&>button]:min-w-0 [&>button]:py-2 [&>button]:whitespace-normal [&>button:first-child]:flex-none";

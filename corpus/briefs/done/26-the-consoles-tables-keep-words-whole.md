@@ -53,3 +53,16 @@ All settled. None is open.
 - At 390x844 and 1280x800, in light and dark, no console page is wider than the screen and no app name or role is cut.
 - A keyboard can scroll a table that is wider than its box.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 26)". Not deployed.
+
+- A name or a code in a table stays on one line, and every console table sits in a box that scrolls sideways and takes
+  keyboard focus, the accounts table included. An audit row's detail lines stay whole too.
+- The delete button reads "Delete this account". A long username now wraps in the page's heading, the phone's account
+  list, the alerts and the confirmation dialog, whose confirming button still names the account.
+- Screen-reader labels in a table's last column widened the page; the scrolling box holds them now.
+- Looked at in Chromium at 390x844 and 1280x800, light and dark, with a 192-character username, live sessions and a
+  Romanian app name: no console page is wider than the screen.
+

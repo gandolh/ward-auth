@@ -7,7 +7,7 @@ import { formatWhen, plural } from "./format.js";
 import { useFocusAfterWrite } from "./focus-after-write.js";
 import { describeGrantRevoke, describeGrantWrite, groupGrantsByApp } from "./grant-set.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
-import { Alert, Empty, Panel, TextField, type Loadable } from "./ui.js";
+import { Alert, Empty, Panel, TableScroll, TextField, type Loadable } from "./ui.js";
 import { Confirm } from "./ui/Confirm.js";
 import * as look from "./looks.js";
 
@@ -276,7 +276,7 @@ function AccountBody({
               setPending({ kind: "delete" });
             }}
           >
-            Delete {account.username}
+            Delete this account
           </button>
         </div>
       </Panel>
@@ -538,7 +538,7 @@ function SessionsPanel({
           </Empty>
         ) : (
           <>
-            <div className={look.tableScroll}>
+            <TableScroll label="Live sessions">
               <table className={look.table}>
                 <caption>{plural(sessions.result.data.sessions.length, "live session", "live sessions")}.</caption>
                 <thead>
@@ -574,7 +574,7 @@ function SessionsPanel({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
             <div className={look.actions}>
               <button
                 type="button"

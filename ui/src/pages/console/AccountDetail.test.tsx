@@ -45,6 +45,14 @@ function open(apps: () => Promise<Response>): void {
 const choice = () => screen.findByLabelText<HTMLSelectElement>("App");
 const failed = () => screen.queryByRole("heading", { name: "The apps did not load" });
 
+describe("deleting an account", () => {
+  it("is asked for by a button without the name, and the question names the account", async () => {
+    open(() => json(200, { apps: [] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete this account" }));
+    expect(await screen.findByRole("alertdialog", { name: "Delete ana?" })).toBeTruthy();
+  });
+});
+
 describe("the app choice under Access", () => {
   it("is disabled while the apps load", async () => {
     open(() => new Promise<Response>(() => {}));

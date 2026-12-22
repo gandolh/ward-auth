@@ -7,7 +7,7 @@ import { consoleHref } from "./nav.js";
 import { useFocusAfterWrite } from "./focus-after-write.js";
 import { formatWhen, plural } from "./format.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
-import { Alert, Empty, TextField } from "./ui.js";
+import { Alert, Empty, TableScroll, TextField } from "./ui.js";
 import { Confirm } from "./ui/Confirm.js";
 import * as look from "./looks.js";
 
@@ -78,7 +78,7 @@ export function AppsScreen(): React.JSX.Element {
 function AppTable({ apps, basePath }: { apps: AppView[]; basePath: string }): React.JSX.Element {
   const open = apps.filter((app) => app.publicRegistration).length;
   return (
-    <div className={look.tableScroll}>
+    <TableScroll label="Apps">
       <table className={look.table}>
         <caption>
           {plural(apps.length, "app", "apps")} registered,{" "}
@@ -129,7 +129,7 @@ function AppTable({ apps, basePath }: { apps: AppView[]; basePath: string }): Re
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 

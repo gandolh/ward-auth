@@ -893,7 +893,7 @@ brief. Nothing was built.
   rotation advice covers signing out of Ward, and has a runbook.
 - [Brief 25](briefs/done/25-expired-sessions-leave-the-database.md), Expired sessions leave the database: expired
   session and confirmation rows are deleted every ten minutes, as the docs say.
-- [Brief 26](briefs/todo/26-the-consoles-tables-keep-words-whole.md), The console's tables keep words whole on a
+- [Brief 26](briefs/done/26-the-consoles-tables-keep-words-whole.md), The console's tables keep words whole on a
   phone: app names, roles and long usernames stay readable on a phone.
 
 ## [2026-12-22] done | Brief 18: the tabs of one browser refresh in turn
@@ -954,4 +954,10 @@ leaked key. No key has been changed. Not deployed. See
 Expired session tokens, confirmation rows and provider rows are deleted at each start and every 10 minutes, so the
 docs' claim is true now. A confirmation link opened after that reads "Link not valid", not "Link expired". Not deployed.
 See [the brief](briefs/done/25-expired-sessions-leave-the-database.md).
+
+## [2026-12-22] done | Brief 26: the console's tables keep words whole on a phone
+
+Tables scroll sideways instead of cutting names and roles into pieces, and no console page is wider than a phone's
+screen, even with a 192-character username. Not deployed. See
+[the brief](briefs/done/26-the-consoles-tables-keep-words-whole.md).
 

@@ -7,7 +7,7 @@ import { useFocusAfterWrite } from "./focus-after-write.js";
 import { formatWhen, plural } from "./format.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
 import { OidcClientPanel } from "./OidcClient.js";
-import { Alert, Empty, Panel, TextField, type Loadable } from "./ui.js";
+import { Alert, Empty, Panel, TableScroll, TextField, type Loadable } from "./ui.js";
 import { Confirm } from "./ui/Confirm.js";
 import * as look from "./looks.js";
 
@@ -401,7 +401,7 @@ function GrantList({
     );
   }
   return (
-    <div className={look.tableScroll}>
+    <TableScroll label="Grants">
       <table className={look.table}>
         <caption>{plural(grants.length, "grant", "grants")}.</caption>
         <thead>
@@ -435,6 +435,6 @@ function GrantList({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }

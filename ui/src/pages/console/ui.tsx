@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { cn } from "../../lib/cn.js";
 import * as look from "./looks.js";
 
 export interface TextFieldProps {
@@ -158,6 +159,23 @@ export function Empty({ title, children }: { title: string; children: ReactNode 
   return (
     <div className={look.empty}>
       <h3>{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+// A table wider than its box scrolls inside it, and takes focus so that a keyboard can scroll it.
+export function TableScroll({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className={cn(look.tableScroll, className)} role="region" aria-label={label} tabIndex={0}>
       {children}
     </div>
   );

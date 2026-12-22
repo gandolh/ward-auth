@@ -4,7 +4,7 @@ import { consoleApi, type AuditQuery, type AuditRowView } from "../../console-ap
 import { AUDIT_ACTION_GROUPS, parseGrantTarget, presentAuditAction } from "./audit-actions.js";
 import { formatDetail, formatWhen, plural } from "./format.js";
 import { useConsoleLoad } from "./session.js";
-import { Alert, Empty, TextField } from "./ui.js";
+import { Alert, Empty, TableScroll, TextField } from "./ui.js";
 import * as look from "./looks.js";
 
 interface Draft {
@@ -259,7 +259,7 @@ function AuditTable({
         </Alert>
       ) : null}
 
-      <div className={look.tableScroll}>
+      <TableScroll label="Events">
         <table className={look.table}>
           <caption>
             {plural(entries.length, "event", "events")} of {String(total)} in the log
@@ -279,7 +279,7 @@ function AuditTable({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
       <p className={look.rowActions}>
         <button type="button" className={look.btn} disabled={onFirstPage} onClick={onNewer}>

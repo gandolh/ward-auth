@@ -6,7 +6,7 @@ import { consoleApi, type AccountView } from "../../console-api.js";
 import { consoleHref } from "./nav.js";
 import { formatWhen, plural } from "./format.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
-import { Alert, Empty, TextField } from "./ui.js";
+import { Alert, Empty, TableScroll, TextField } from "./ui.js";
 import * as look from "./looks.js";
 
 export function AccountsScreen(): React.JSX.Element {
@@ -82,50 +82,52 @@ function AccountTable({
 
   return (
     <section className={look.listCard} aria-label="Accounts">
-      <table className={look.accountTable}>
-        <caption className={look.listCount}>{count}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Username</th>
-            <th scope="col">Subject</th>
-            <th scope="col">State</th>
-            <th scope="col">Created</th>
-            <th scope="col">
-              <span className={look.sr}>Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {accounts.map((account) => (
-            <tr key={account.subject}>
-              <th scope="row" className={look.accountName}>
-                <Link to={consoleHref(basePath, { kind: "account", subject: account.subject })}>
-                  {account.username}
-                </Link>
+      <TableScroll label="Accounts table" className="max-ward-list:hidden">
+        <table className={look.accountTable}>
+          <caption className={look.listCount}>{count}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Username</th>
+              <th scope="col">Subject</th>
+              <th scope="col">State</th>
+              <th scope="col">Created</th>
+              <th scope="col">
+                <span className={look.sr}>Actions</span>
               </th>
-              <td>
-                <span className={look.accountSubject}>{account.subject}</span>
-              </td>
-              <td>
-                <AccountState account={account} />
-              </td>
-              <td className={look.accountWhen}>
-                <time dateTime={account.createdAt} title={account.createdAt}>
-                  {formatWhen(account.createdAt)}
-                </time>
-              </td>
-              <td className="text-right">
-                <Link
-                  className={look.btnAsLink}
-                  to={consoleHref(basePath, { kind: "account", subject: account.subject })}
-                >
-                  Access and state
-                </Link>
-              </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {accounts.map((account) => (
+              <tr key={account.subject}>
+                <th scope="row" className={look.accountName}>
+                  <Link to={consoleHref(basePath, { kind: "account", subject: account.subject })}>
+                    {account.username}
+                  </Link>
+                </th>
+                <td>
+                  <span className={look.accountSubject}>{account.subject}</span>
+                </td>
+                <td>
+                  <AccountState account={account} />
+                </td>
+                <td className={look.accountWhen}>
+                  <time dateTime={account.createdAt} title={account.createdAt}>
+                    {formatWhen(account.createdAt)}
+                  </time>
+                </td>
+                <td className="text-right">
+                  <Link
+                    className={look.btnAsLink}
+                    to={consoleHref(basePath, { kind: "account", subject: account.subject })}
+                  >
+                    Access and state
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
 
       <div className={look.accountList}>
         <p className={look.listCount}>{count}</p>

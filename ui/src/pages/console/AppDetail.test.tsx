@@ -48,6 +48,18 @@ async function askToClose(): Promise<void> {
 }
 
 describe("who can reach an app", () => {
+  it("lists the grants in a box a keyboard can reach, to scroll a table wider than it", async () => {
+    open(() =>
+      json(200, {
+        grants: [{ subject: "s-ana", appSlug: "atrium", role: "admin", grantedAt: later, grantedBy: "superuser" }],
+      }),
+    );
+    const box = await screen.findByRole("region", { name: "Grants" });
+    box.focus();
+    expect(document.activeElement).toBe(box);
+    expect(box.querySelector("table")?.textContent).toContain("s-ana");
+  });
+
   it("says it is loading, and claims nothing about who holds a grant", async () => {
     open(() => new Promise<Response>(() => {}));
     expect(await screen.findByText("Loading the grants…")).toBeTruthy();

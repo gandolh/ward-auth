@@ -891,7 +891,7 @@ brief. Nothing was built.
   showed as raw codes have a name, a weight and a place in the filter.
 - [Brief 24](briefs/done/24-an-old-signing-key-stays-for-30-days.md), An old signing key stays for 30 days: the key
   rotation advice covers signing out of Ward, and has a runbook.
-- [Brief 25](briefs/todo/25-expired-sessions-leave-the-database.md), Expired sessions leave the database: expired
+- [Brief 25](briefs/done/25-expired-sessions-leave-the-database.md), Expired sessions leave the database: expired
   session and confirmation rows are deleted every ten minutes, as the docs say.
 - [Brief 26](briefs/todo/26-the-consoles-tables-keep-words-whole.md), The console's tables keep words whole on a
   phone: app names, roles and long usernames stay readable on a phone.
@@ -948,3 +948,10 @@ Ward's advice after a key change said to remove the old key after 15 minutes, wh
 for every app session up to 30 days old. It says 30 days now, and the docs have a runbook for a planned change and for a
 leaked key. No key has been changed. Not deployed. See
 [the brief](briefs/done/24-an-old-signing-key-stays-for-30-days.md).
+
+## [2026-12-22] done | Brief 25: expired sessions leave the database
+
+Expired session tokens, confirmation rows and provider rows are deleted at each start and every 10 minutes, so the
+docs' claim is true now. A confirmation link opened after that reads "Link not valid", not "Link expired". Not deployed.
+See [the brief](briefs/done/25-expired-sessions-leave-the-database.md).
+

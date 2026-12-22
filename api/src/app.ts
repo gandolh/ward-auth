@@ -1,6 +1,7 @@
 import { serializerCompiler, validatorCompiler } from "@fastify/type-provider-zod";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { errorsPlugin } from "./plugins/errors.js";
+import { expirySweepPlugin } from "./plugins/expiry-sweep.js";
 import { accountRoutes } from "./features/account/index.js";
 import {
   adminAccountsRoutes,
@@ -33,6 +34,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.setSerializerCompiler(serializerCompiler);
 
   await app.register(errorsPlugin);
+  await app.register(expirySweepPlugin);
 
   await app.register(healthRoutes);
   await app.register(jwksRoutes);

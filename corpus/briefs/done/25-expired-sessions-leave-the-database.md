@@ -50,3 +50,16 @@ All settled. None is open.
 - After a start, the expired rows are gone and the live ones are there, with `WARD_OIDC_ISSUER` set and unset.
 - Removing one of the three calls makes a test fail. Today removing the only sweep call breaks none.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 25)". Not deployed.
+
+- `api/src/plugins/expiry-sweep.ts` sweeps expired session tokens, confirmation rows and the sign-in provider's rows
+  when the server is ready and every 10 minutes after, with or without `WARD_OIDC_ISSUER`. The provider's own timer is
+  gone.
+- A session's tokens all carry the expiry of its sign-in, so they are deleted together, once the session is over.
+- 5000 expired sessions and 5000 expired confirmation rows were deleted in 217 ms, before the server listens.
+- A confirmation link opened after its row is gone answers "Link not valid" (`invalid_token`), no longer "Link
+  expired" (`expired_token`).
+

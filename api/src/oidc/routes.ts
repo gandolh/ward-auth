@@ -4,7 +4,6 @@ import type Provider from "oidc-provider";
 
 import { getDb } from "../db/connection.js";
 import { getKeySet } from "../tokens/service.js";
-import { sweepExpiredOidcRows } from "./adapter.js";
 import { interactionRoutes } from "./interaction.js";
 import { OIDC_INTERNAL_PREFIX, oidcLayout, type OidcLayout } from "./layout.js";
 import { createWardProvider } from "./provider.js";
@@ -12,8 +11,6 @@ import { createWardProvider } from "./provider.js";
 export interface OidcRoutesOptions {
   db?: Database.Database;
 }
-
-const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 
 const METHODS: HTTPMethods[] = ["GET", "POST", "OPTIONS"];
 
@@ -33,17 +30,12 @@ export async function oidcRoutes(app: FastifyInstance, options: OidcRoutesOption
   const layout = oidcLayout(OIDC.issuer, OIDC.uiUrl);
 
   let built: Promise<OidcBundle> | undefined;
-  let sweeper: NodeJS.Timeout | undefined;
 
   const bundle = (): Promise<OidcBundle> => {
     built ??= (async () => {
       const db = options.db ?? (await getDb());
       const provider = createWardProvider({ db, layout, keySet: await getKeySet(), log: app.log });
       const callback = provider.callback();
-
-      sweep(db, app);
-      sweeper = setInterval(() => sweep(db, app), SWEEP_INTERVAL_MS);
-      sweeper.unref();
 
       return {
         db,
@@ -56,10 +48,6 @@ export async function oidcRoutes(app: FastifyInstance, options: OidcRoutesOption
     })();
     return built;
   };
-
-  app.addHook("onClose", async () => {
-    if (sweeper !== undefined) clearInterval(sweeper);
-  });
 
   app.log.info(
     { issuer: layout.issuer, mount: OIDC_INTERNAL_PREFIX, strippedPrefix: layout.strippedPrefix },
@@ -102,17 +90,6 @@ export function rewriteForProvider(raw: FastifyRequest["raw"] & { originalUrl?: 
   raw.originalUrl = `${layout.issuerPath}${rest}`;
   raw.headers["x-forwarded-host"] = layout.host;
   raw.headers["x-forwarded-proto"] = layout.protocol;
-}
-
-function sweep(db: Database.Database, app: FastifyInstance): void {
-  try {
-    const removed = sweepExpiredOidcRows(db);
-    if (removed.payloads + removed.authorizations > 0) {
-      app.log.info(removed, "oidc: swept expired rows");
-    }
-  } catch (err) {
-    app.log.warn({ err }, "oidc: expiry sweep failed");
-  }
 }
 
 const oidcLogSerializers: Record<string, (value: unknown) => string> = {

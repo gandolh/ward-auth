@@ -72,4 +72,4 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - Left out: an answer that gets lost, a tab closed during its refresh, two refresh cookies in one request, the 30-day
   limit, and two refreshes in the same millisecond.
 - Also left out: a password change, which moves the browser to a new session.
-- Also left out: a browser without Web Locks. Its tabs read out of turn, so both broken rules can happen to them.
+- Also left out: a browser without Web Locks, or one that refuses the lock. Its tabs read out of turn, so both broken rules can happen to them.

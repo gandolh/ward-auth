@@ -89,8 +89,9 @@ async function main(argv: string[]): Promise<number> {
         `signed with it, and the public half is served at /.well-known/jwks.json.\n\n` +
         `  * It is gitignored (*.pem, *.key, api/data/) and must stay that way.\n` +
         `  * Back it up SEPARATELY from the repository, somewhere you would still\n` +
-        `    have after losing this machine. There is no way to recreate it, and a\n` +
-        `    replacement signs every account in the estate out at once.\n` +
+        `    have after losing this machine. There is no way to recreate it. A\n` +
+        `    replacement signs nobody out of an app: see "The signing key" in the\n` +
+        `    docs before you make one.\n` +
         `  * Never copy it into an app. Apps verify with the public key; only Ward\n` +
         `    signs (wiki/decisions-tokens.md).\n\n`,
     );

@@ -75,12 +75,19 @@ async function parseBody(response: Response): Promise<unknown> {
   }
 }
 
+const ANSWER_TIMEOUT_MS = 10_000;
+// A refresh that is cut off after Ward spent the token leaves the browser holding the spent one, and showing that
+// later ends the session. So it waits much longer than the others.
+const REFRESH_TIMEOUT_MS = 60_000;
+
 async function request<T>(path: string, init: RequestInit): Promise<T> {
+  const signal = init.signal ?? AbortSignal.timeout(ANSWER_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(`${WARD_API}${path}`, {
       credentials: "same-origin",
       ...init,
+      signal,
       headers: { ...JSON_HEADERS, ...init.headers },
     });
   } catch {
@@ -88,6 +95,8 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   }
 
   const body = await parseBody(response);
+  // the limit can also run out between the headers and the body
+  if (signal.aborted) throw new WardApiError("unreachable", 0);
   if (!response.ok) {
     const code = errorCodeFrom(body);
     throw new WardApiError(code, response.status, code === "too_many_attempts" ? retryAfterFrom(body) : undefined);
@@ -95,9 +104,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   return body as T;
 }
 
-function postJson<T>(path: string, body?: unknown): Promise<T> {
+function postJson<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   return request<T>(path, {
     method: "POST",
+    signal,
     headers: body === undefined ? {} : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -122,7 +132,7 @@ export interface RefreshResult {
 }
 
 export function refresh(): Promise<RefreshResult> {
-  return postJson<RefreshResult>("/refresh");
+  return postJson<RefreshResult>("/refresh", undefined, AbortSignal.timeout(REFRESH_TIMEOUT_MS));
 }
 
 export const LOGOUT_PATH = "/refresh/logout";

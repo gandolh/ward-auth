@@ -105,6 +105,14 @@ describe("readSession", () => {
     },
   );
 
+  it("still renews in a browser that refuses the lock", async () => {
+    const server = ward();
+    const refusal = new DOMException("Access to the Locks API is denied", "SecurityError");
+    vi.stubGlobal("navigator", { locks: { request: () => Promise.reject(refusal) } });
+    await expect(readSession()).resolves.toMatchObject({ status: "signed-in", username: "alice" });
+    expect(server.count("/refresh")).toBe(1);
+  });
+
   it("still renews in a browser without Web Locks", async () => {
     ward();
     vi.stubGlobal("navigator", {});

@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { errors, type default as Provider } from "oidc-provider";
 import { z } from "zod";
 
@@ -130,12 +130,11 @@ export async function interactionRoutes(
     return reply.redirect(returnTo, 303);
   }
 
-  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid`, { exposeHeadRoute: false }, (request, reply) =>
-    resume(request, reply, false),
-  );
-  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid/continue`, { exposeHeadRoute: false }, (request, reply) =>
-    resume(request, reply, true),
-  );
+  // The routes a person opens by following a link or a button: their server errors are a page, not JSON.
+  const opened = { exposeHeadRoute: false, errorHandler: failedPage };
+
+  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid`, opened, (request, reply) => resume(request, reply, false));
+  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid/continue`, opened, (request, reply) => resume(request, reply, true));
 
   app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid/client`, async (request, reply) => {
     const { db, provider } = await resolve();
@@ -149,7 +148,7 @@ export async function interactionRoutes(
     return reply.code(200).send({ clientId, name: row?.name ?? clientId, account });
   });
 
-  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid/abort`, { exposeHeadRoute: false }, async (request, reply) => {
+  app.get(`${INTERACTION_INTERNAL_PREFIX}/:uid/abort`, opened, async (request, reply) => {
     const { db, provider } = await resolve();
     const details = await loadInteraction(provider, request, reply);
     if (details === undefined) return reply;
@@ -179,6 +178,16 @@ function needsFreshSignIn(
     return epochNow() - session.authTime > maxAge;
   }
   return false;
+}
+
+async function failedPage(error: FastifyError, request: FastifyRequest, reply: FastifyReply) {
+  if (typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500) throw error;
+  request.log.error({ err: error }, "unhandled error");
+  return reply
+    .code(500)
+    .header("cache-control", "no-store")
+    .type("text/html; charset=utf-8")
+    .send(plainPage("Ward could not finish this sign-in", "<p>Go back to the app and start again.</p>"));
 }
 
 async function expired(reply: FastifyReply): Promise<void> {

@@ -671,6 +671,32 @@ describe("sign in with Ward: code + PKCE", () => {
   });
 });
 
+describe("a sign-in that is over", () => {
+  const answerOf = (response: LightMyRequestResponse) => ({
+    status: response.statusCode,
+    title: /<h1>([^<]*)<\/h1>/.exec(response.body)?.[1],
+  });
+  const EXPIRED = { status: 400, title: "This sign-in has expired" };
+
+  it("says so to a browser without the sign-in's cookie", async () => {
+    const interaction = location(await new Browser().request("GET", startSignIn().url));
+    expect(answerOf(await new Browser().request("GET", interaction))).toEqual(EXPIRED);
+  });
+
+  it("says so once the sign-in has finished, even with its cookie", async () => {
+    const browser = new Browser();
+    const started = startSignIn();
+    const interaction = location(await browser.request("GET", started.url));
+    const uid = interaction.split("/").pop()!;
+    const cookies = ["_interaction", "_interaction.sig"].map((name) => ({ name, ...browser.cookie(name)! }));
+    await newUser("finisher");
+    await runFlow(browser, { ...started, url: interaction }, "finisher");
+    for (const { name, value, path } of cookies) browser.sendSecondCopy(name, value, path, true);
+    expect(cookies.map((cookie) => cookie.path).join()).toContain(uid);
+    expect(answerOf(await browser.request("GET", interaction))).toEqual(EXPIRED);
+  });
+});
+
 describe("access_denied", () => {
   it("for an account with no grant for the client's app", async () => {
     await newUser("bob", []);
@@ -1074,6 +1100,25 @@ describe("a sign-in that fails inside the provider is in the log", () => {
     }
     expect(written.join("")).toContain("no such table: oidc_payloads");
   });
+
+  it.each(["", "/continue", "/abort"])(
+    "answers a person who opens the sign-in%s with a page when it cannot be read",
+    async (path) => {
+      const browser = new Browser();
+      const interaction = location(await browser.request("GET", startSignIn().url));
+      db.exec("ALTER TABLE oidc_payloads RENAME TO oidc_payloads_away");
+      try {
+        const response = await browser.request("GET", `${interaction}${path}`);
+        expect(response.statusCode).toBe(500);
+        expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
+        expect(response.body).toContain("Go back to the app and start again.");
+        expect(response.body).not.toContain("oidc_payloads");
+      } finally {
+        db.exec("ALTER TABLE oidc_payloads_away RENAME TO oidc_payloads");
+      }
+      expect(written.join("")).toContain("no such table: oidc_payloads");
+    },
+  );
 
   it("shows and logs only the first 200 characters of a refusal's description", async () => {
     const { createWardProvider } = await import("./provider.js");

@@ -1,6 +1,51 @@
-import { describe, expect, it } from "vitest";
+import { once } from "node:events";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { errorCodeFrom, retryAfterFrom } from "./api.js";
+import { errorCodeFrom, getAccount, refresh, retryAfterFrom } from "./api.js";
+
+describe("a Ward that is slow to answer", () => {
+  let server: Server | undefined;
+
+  /** The page's own fetch against a real server, with every time limit twenty times shorter. */
+  async function ward(listener: RequestListener): Promise<void> {
+    server = createServer(listener).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const realFetch = fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => realFetch(`http://127.0.0.1:${port}${url}`, init));
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms / 20));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    server?.closeAllConnections();
+    server?.close();
+  });
+
+  it("is unreachable when no answer comes", async () => {
+    await ward(() => {});
+    await expect(getAccount()).rejects.toMatchObject({ code: "unreachable", status: 0 });
+  });
+
+  it("is unreachable when the answer stops after its headers", async () => {
+    await ward((_request, response) => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.write('{"subject":');
+    });
+    await expect(getAccount()).rejects.toMatchObject({ code: "unreachable", status: 0 });
+  });
+
+  it("still gets the answer of a refresh that takes longer than the other calls may", async () => {
+    await ward((_request, response) => {
+      setTimeout(() => response.end('{"subject":"s"}'), 1_000);
+    });
+    await expect(refresh()).resolves.toEqual({ subject: "s" });
+  });
+});
 
 describe("errorCodeFrom", () => {
   const known = [

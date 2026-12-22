@@ -497,7 +497,9 @@ function SignOut({ username }: { username: string }): React.JSX.Element {
   return (
     <>
       <h2 className={passTitle}>Sign out</h2>
-      {failed && <Notice tone="error">That didn&apos;t work, and you may still be signed in. Try again.</Notice>}
+      {failed && (
+        <Notice tone="error">You&apos;re still signed in here. Ward didn&apos;t answer. Try again in a moment.</Notice>
+      )}
       <div className="max-sm:flex max-sm:items-center max-sm:gap-3">
         <p className={note}>Ends this session only, on this device. Signed in as {username}.</p>
         <button

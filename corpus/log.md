@@ -986,3 +986,9 @@ the session in one call. A password that is set or a user who is disabled while 
 seen by both. The answer about a Ward session is kept for 30 seconds from the question, which `AppCheck.tla` in the
 `verify-sessions` skill checks. A success that carries no JSON is an error in the React hooks. No migration, route,
 cookie or error body changes. The libraries repository's copy is 1.4.0 too. Apps take it on their own.
+
+## [2026-12-22] fix | The two sign-out buttons say who is still signed in
+
+After a sign-out that Ward didn't answer, the account page says "You're still signed in here" and the console "The
+console is still open", and the button works again. Both buttons are tested with a 204, a 401, a 502 and no answer. Not
+deployed; it goes with `node cli.ts ward all`.

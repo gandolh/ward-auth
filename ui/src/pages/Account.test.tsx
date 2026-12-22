@@ -11,7 +11,8 @@ let calls: string[] = [];
 // what a path answers instead of its usual reply: a status, or nothing at all
 let broken: Record<string, number | "silent"> = {};
 
-const json = (status: number, body: object) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+const json = (status: number, body: object) =>
+  Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status }));
 
 beforeEach(() => {
   access = true;
@@ -122,24 +123,35 @@ describe("a sign-out", () => {
     return replace;
   };
 
-  it.each(["silent", 502] as const)("that fails (%s) keeps the page and says so", async (fault) => {
+  const FAILED = "You're still signed in here. Ward didn't answer. Try again in a moment.";
+  const goesToTheSignInPage = (replace: ReturnType<typeof leave>) =>
+    vi.waitFor(() => {
+      expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/login/));
+    });
+
+  it.each(["silent", 502] as const)("that fails (%s) keeps the account and says so", async (fault) => {
     await open();
     const replace = leave();
     broken["/refresh/logout"] = fault;
     press("Sign out");
-    expect(await screen.findByText("That didn't work, and you may still be signed in. Try again.")).toBeTruthy();
+    expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByText("Ends this session only, on this device. Signed in as alice.")).toBeTruthy();
     expect(screen.getByText("Sign out", { selector: "button" }).hasAttribute("disabled")).toBe(false);
+
+    broken = {};
+    press("Sign out");
+    await goesToTheSignInPage(replace);
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 
-  it("of a session that is over already goes to the sign-in page", async () => {
+  it.each([204, 401])("that Ward answers with %d goes to the sign-in page", async (status) => {
     await open();
     const replace = leave();
-    broken["/refresh/logout"] = 401;
+    broken["/refresh/logout"] = status;
     press("Sign out");
-    await vi.waitFor(() => {
-      expect(replace).toHaveBeenCalledOnce();
-    });
+    await goesToTheSignInPage(replace);
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 });
 

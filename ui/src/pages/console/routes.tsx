@@ -141,7 +141,7 @@ export function ConsoleRoutes(): React.JSX.Element {
             <div className={look.mainInner}>
               {signOutFailed ? (
                 <Alert tone="error" title="Not signed out" takeFocus>
-                  Signing out didn&rsquo;t work, so the console may still be open. Try again.
+                  The console is still open. Ward didn&rsquo;t answer. Try again in a moment.
                 </Alert>
               ) : null}
               <Screen view={view} basePath={basePath} />

@@ -38,14 +38,16 @@ export function Login(): React.JSX.Element {
   const destination = useMemo(() => resolveNext(params.get("next")), [params]);
 
   const interaction = useMemo(() => oidcInteraction(params.get("oidc")), [params]);
-  const interactionClient = useInteractionClient(interaction);
+  const lookup = useInteractionClient(interaction);
+  const over = lookup === "over";
+  const interactionClient = lookup === "over" ? null : lookup;
 
   const [another, setAnother] = useState(false);
   const [continuing, setContinuing] = useState(false);
   const choosing = interaction !== undefined && params.get("choose") === "1" && !another;
   const offered = choosing ? (interactionClient?.account ?? null) : null;
-  const waiting = choosing && interactionClient === undefined;
-  const showForm = !waiting && offered === null;
+  const waiting = interaction !== undefined && lookup === undefined;
+  const showForm = !waiting && !over && offered === null;
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -62,6 +64,19 @@ export function Login(): React.JSX.Element {
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
+
+  // The Back button can bring this page out of the browser's cache as it was left, its button still disabled.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent): void {
+      if (!event.persisted) return;
+      setPassword("");
+      window.location.reload();
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, []);
 
   useEffect(() => {
     if (showForm) usernameRef.current?.focus();
@@ -102,6 +117,25 @@ export function Login(): React.JSX.Element {
     }
   }
 
+  const accountFooter = (
+    <>
+      One sign-in for every app here.{" "}
+      <Link className={footLink} to="/account">
+        Your account
+      </Link>
+    </>
+  );
+
+  if (over) {
+    return (
+      <Threshold
+        heading="This sign-in is over"
+        lede="Go back to the app and choose “Sign in with Ward” again."
+        footer={accountFooter}
+      />
+    );
+  }
+
   return (
     <Threshold
       heading={heading}
@@ -113,20 +147,13 @@ export function Login(): React.JSX.Element {
             : "Ward keeps the estate’s accounts. Sign in to see yours."
       }
       footer={
-        <>
-          {interaction !== undefined ? (
-            <a className={footLink} href={interactionAbortUrl(interaction)}>
-              Back to {interactionClient?.name ?? "the app"}
-            </a>
-          ) : (
-            <>
-              One sign-in for every app here.{" "}
-              <Link className={footLink} to="/account">
-                Your account
-              </Link>
-            </>
-          )}
-        </>
+        interaction !== undefined ? (
+          <a className={footLink} href={interactionAbortUrl(interaction)}>
+            Back to {interactionClient?.name ?? "the app"}
+          </a>
+        ) : (
+          accountFooter
+        )
       }
     >
       {offered !== null && interaction !== undefined && (

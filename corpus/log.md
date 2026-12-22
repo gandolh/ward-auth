@@ -881,7 +881,7 @@ brief. Nothing was built.
 
 - [Brief 19](briefs/done/19-the-account-page-keeps-working-after-15-minutes.md), The account page keeps working after
   15 minutes: changing the password or signing out other devices works on a page that was open for a while.
-- [Brief 20](briefs/todo/20-back-from-an-app-shows-a-page-that-works.md), Back from an app shows a page that works:
+- [Brief 20](briefs/done/20-back-from-an-app-shows-a-page-that-works.md), Back from an app shows a page that works:
   the Back button after "Sign in with Ward" no longer lands on a dead page.
 - [Brief 21](briefs/todo/21-a-failed-sign-in-with-ward-is-in-the-log.md), A failed sign-in with Ward is in the log:
   Ward's log names the reason when an app's sign-in is refused or breaks.
@@ -909,3 +909,10 @@ Two tabs on the account page, back after more than 15 minutes, both show the acc
 A tab waited up to ten seconds for its turn to refresh, as long as Ward forgives a replaced token, so a slow answer in
 the tab holding the turn could make the waiting tab show a token after the grace and end the session everywhere. The
 wait is five seconds now. The test of a wrong current password starts from a stale page. Not deployed.
+
+## [2026-12-22] done | Brief 20: Back from an app shows a page that works
+
+Pressing Back after signing in to an app with Ward showed a dead "Signing in…" button. The page now loads again and
+says "This sign-in is over", and a used or expired sign-in says so before it asks for a password. Not deployed. See
+[the brief](briefs/done/20-back-from-an-app-shows-a-page-that-works.md).
+

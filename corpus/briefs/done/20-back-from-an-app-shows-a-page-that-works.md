@@ -55,3 +55,17 @@ All settled. None is open.
 - A new sign-in started from the app works right after.
 - With `/client` answering 502 the form still shows.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 20)". Not deployed.
+
+- `useInteractionClient` (`ui/src/lib/oidc.ts`) tells found, `"over"` (400) and `null` (no answer, 5xx, a body it can't
+  read) apart.
+- `Login` reloads on a `pageshow` with `persisted`, after emptying the password, and shows "This sign-in is over" with
+  no form.
+- The page now waits for `/client` before it shows the form for an app's sign-in (it did only for the account chooser
+  before), so a sign-in that is over asks for no password.
+- Walked in Chromium at 390x844 with its back/forward cache on, against a scratch Ward and a stand-in app: both Backs
+  show the new page, the next sign-in works, and a 502 from `/client` keeps the form.
+

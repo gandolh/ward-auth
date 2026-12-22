@@ -43,6 +43,9 @@ A right password is not enough to get into an app: the account needs a grant for
 the console. Without one, the app says "Ward didn't let you in", and Ward says nothing itself. The five wrong tries are counted
 for the whole network for 15 minutes, so one device can lock out another behind the same router.
 
+Coming back to Ward's page with the Back button after a sign-in loads it again, and it says "This sign-in is over": go
+back to the app and press Sign in with Ward again.
+
 Left out: a form that was open for more than 10 minutes (Ward then says "This sign-in has expired" after a right
 password), the app's own password form beside the button, Ward or the app not answering, an account that asks to sign in
 for the first time in an app (the app makes its user then), and linking Ward to an account the app already has.

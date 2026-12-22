@@ -26,8 +26,11 @@ export interface InteractionClient {
   account: string | null;
 }
 
-export function useInteractionClient(uid: string | undefined): InteractionClient | null | undefined {
-  const [client, setClient] = useState<InteractionClient | null | undefined>();
+/** The app a sign-in belongs to, `"over"` when Ward says the sign-in is used or too old, `null` when it can't say. */
+export type InteractionLookup = InteractionClient | "over" | null;
+
+export function useInteractionClient(uid: string | undefined): InteractionLookup | undefined {
+  const [client, setClient] = useState<InteractionLookup | undefined>();
 
   useEffect(() => {
     if (uid === undefined) return;
@@ -36,10 +39,13 @@ export function useInteractionClient(uid: string | undefined): InteractionClient
       credentials: "same-origin",
       headers: { accept: "application/json" },
     })
-      .then(async (response) => (response.ok ? parseClient(await response.json()) : undefined))
-      .catch(() => undefined)
+      .then(async (response): Promise<InteractionLookup> => {
+        if (response.status === 400) return "over";
+        return (response.ok ? parseClient(await response.json()) : undefined) ?? null;
+      })
+      .catch(() => null)
       .then((found) => {
-        if (live) setClient(found ?? null);
+        if (live) setClient(found);
       });
     return () => {
       live = false;

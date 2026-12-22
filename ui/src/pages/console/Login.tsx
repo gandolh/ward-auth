@@ -10,7 +10,7 @@ export function ConsoleLogin({
   notice,
 }: {
   onSignedIn: (session: ConsoleSessionView) => void;
-  notice?: string;
+  notice?: { title: string; text: string };
 }): React.JSX.Element {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -57,8 +57,8 @@ export function ConsoleLogin({
           </p>
 
           {notice === undefined || failure !== undefined ? null : (
-            <Alert tone="notice" title="Signed out">
-              {notice}
+            <Alert tone="notice" title={notice.title}>
+              {notice.text}
             </Alert>
           )}
 

@@ -7,7 +7,7 @@ import { formatWhen, plural } from "./format.js";
 import { useFocusAfterWrite } from "./focus-after-write.js";
 import { describeGrantRevoke, describeGrantWrite, groupGrantsByApp } from "./grant-set.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
-import { Alert, Empty, Panel, TextField } from "./ui.js";
+import { Alert, Empty, Panel, TextField, type Loadable } from "./ui.js";
 import { Confirm } from "./ui/Confirm.js";
 import * as look from "./looks.js";
 
@@ -38,7 +38,8 @@ export function AccountDetailScreen({ subject }: { subject: string }): React.JSX
       {account.result.state === "ready" ? (
         <AccountBody
           detail={account.result.data}
-          apps={apps.result.state === "ready" ? apps.result.data : []}
+          apps={apps.result}
+          reloadApps={apps.reload}
           reload={account.reload}
           requestFocus={requestFocus}
         />
@@ -69,11 +70,13 @@ const FOCUS = {
 function AccountBody({
   detail,
   apps,
+  reloadApps,
   reload,
   requestFocus,
 }: {
   detail: AccountDetailResult;
-  apps: AppView[];
+  apps: Loadable<AppView[]>;
+  reloadApps: () => void;
   reload: () => void;
   requestFocus: (key: string) => void;
 }): React.JSX.Element {
@@ -135,6 +138,7 @@ function AccountBody({
         subject={account.subject}
         grants={grants}
         apps={apps}
+        reloadApps={reloadApps}
         onRevokeApp={(appSlug, roles) => {
           setPending({ kind: "revokeApp", appSlug, roles });
         }}
@@ -640,13 +644,15 @@ function AccessPanel({
   subject,
   grants,
   apps,
+  reloadApps,
   onRevokeApp,
   reload,
   requestFocus,
 }: {
   subject: string;
   grants: GrantView[];
-  apps: AppView[];
+  apps: Loadable<AppView[]>;
+  reloadApps: () => void;
   onRevokeApp: (appSlug: string, roles: string[]) => void;
   reload: () => void;
   requestFocus: (key: string) => void;
@@ -755,6 +761,19 @@ function AccessPanel({
         </div>
       )}
 
+      {apps.state === "failed" ? (
+        <>
+          <Alert tone="error" title="The apps did not load">
+            {apps.message}
+          </Alert>
+          <div className={look.actions}>
+            <button type="button" className={look.btn} onClick={reloadApps}>
+              Try again
+            </button>
+          </div>
+        </>
+      ) : null}
+
       <form
         className={look.grantAdd}
         onSubmit={(event) => {
@@ -769,13 +788,13 @@ function AccessPanel({
             className={look.control}
             id="wc-grant-app"
             value={appSlug}
-            disabled={writer.busy}
+            disabled={writer.busy || apps.state !== "ready"}
             onChange={(event) => {
               setAppSlug(event.target.value);
             }}
           >
             <option value="">Choose an app…</option>
-            {apps.map((app) => (
+            {(apps.state === "ready" ? apps.data : []).map((app) => (
               <option key={app.slug} value={app.slug}>
                 {app.slug}, {app.name}
               </option>

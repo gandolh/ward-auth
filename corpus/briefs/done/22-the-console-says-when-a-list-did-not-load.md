@@ -57,3 +57,14 @@ All settled. None is open.
   brings the list.
 - With `/console/apps` answering 502, the account's page shows the alert next to the choice.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 22)". Not deployed.
+
+- The app's page and the account's page take the load result, not a list: loading, "did not load" with "Try again", or
+  the list. The close-registration question has no number until the grants are there.
+- The console's first check says "Ward didn't answer…" over the form for anything but a 401. `ConsoleLogin` now takes
+  the notice's title too, so this one isn't headed "Signed out"; it reads "Console not checked".
+- A test file per screen, and a walk of the three with a 502 against a scratch Ward.
+

@@ -11,21 +11,29 @@ import { ConsoleLogin } from "./Login.js";
 import { consoleHref, parseConsoleLocation, railSectionFor, type ConsoleView } from "./nav.js";
 import { sessionRemaining } from "./format.js";
 import { ConsoleProvider, useConsoleContextValue } from "./session.js";
-import { useAnnounce } from "./ui.js";
+import { isUnauthorized, useAnnounce } from "./ui.js";
 import "./console.css";
 import * as look from "./looks.js";
 
 const TICK_MS = 10_000;
 
-const IDLE_TIMEOUT_MESSAGE =
-  "The console session ended. It idled out, hit its four-hour ceiling, or Ward was restarted. Sign in again.";
+const signedOut = (text: string) => ({ title: "Signed out", text });
+
+const IDLE_TIMEOUT = signedOut(
+  "The console session ended. It idled out, hit its four-hour ceiling, or Ward was restarted. Sign in again.",
+);
+
+const NOT_CHECKED = {
+  title: "Console not checked",
+  text: "Ward didn't answer, so this page can't tell whether the console is open. Reload in a moment.",
+};
 
 export function ConsoleRoutes(): React.JSX.Element {
   const location = useLocation();
   const { basePath, view } = parseConsoleLocation(location.pathname);
 
   const [session, setSession] = useState<ConsoleSessionView | null | undefined>(undefined);
-  const [signedOutBecause, setSignedOutBecause] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<{ title: string; text: string } | undefined>(undefined);
   const [now, setNow] = useState(() => Date.now());
   const { announce, region } = useAnnounce();
 
@@ -35,8 +43,10 @@ export function ConsoleRoutes(): React.JSX.Element {
       (value) => {
         if (live) setSession(value);
       },
-      () => {
-        if (live) setSession(null);
+      (error: unknown) => {
+        if (!live) return;
+        if (!isUnauthorized(error)) setNotice(NOT_CHECKED);
+        setSession(null);
       },
     );
     return () => {
@@ -46,7 +56,7 @@ export function ConsoleRoutes(): React.JSX.Element {
 
   const onUnauthorized = useCallback(() => {
     setSession(null);
-    setSignedOutBecause(IDLE_TIMEOUT_MESSAGE);
+    setNotice(IDLE_TIMEOUT);
   }, []);
 
   const touch = useCallback(() => {
@@ -91,9 +101,9 @@ export function ConsoleRoutes(): React.JSX.Element {
   if (session === null || expiredLocally) {
     return (
       <ConsoleLogin
-        notice={expiredLocally ? IDLE_TIMEOUT_MESSAGE : signedOutBecause}
+        notice={expiredLocally ? IDLE_TIMEOUT : notice}
         onSignedIn={(value) => {
-          setSignedOutBecause(undefined);
+          setNotice(undefined);
           setSession(value);
           setNow(Date.now());
         }}
@@ -108,7 +118,7 @@ export function ConsoleRoutes(): React.JSX.Element {
         remaining={remaining}
         onSignedOut={() => {
           setSession(null);
-          setSignedOutBecause("Signed out of the console.");
+          setNotice(signedOut("Signed out of the console."));
         }}
       />
       <div className={look.hazard} />

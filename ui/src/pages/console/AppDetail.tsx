@@ -7,7 +7,7 @@ import { useFocusAfterWrite } from "./focus-after-write.js";
 import { formatWhen, plural } from "./format.js";
 import { useConsole, useConsoleLoad, useWriter } from "./session.js";
 import { OidcClientPanel } from "./OidcClient.js";
-import { Alert, Empty, Panel, TextField } from "./ui.js";
+import { Alert, Empty, Panel, TextField, type Loadable } from "./ui.js";
 import { Confirm } from "./ui/Confirm.js";
 import * as look from "./looks.js";
 
@@ -39,7 +39,8 @@ export function AppDetailScreen({ slug }: { slug: string }): React.JSX.Element {
         <AppBody
           app={app.result.data.app}
           grantCount={app.result.data.grantCount}
-          grants={grants.result.state === "ready" ? grants.result.data : []}
+          grants={grants.result}
+          reloadGrants={grants.reload}
           basePath={basePath}
           reload={() => {
             app.reload();
@@ -62,13 +63,15 @@ function AppBody({
   app,
   grantCount,
   grants,
+  reloadGrants,
   basePath,
   reload,
   requestFocus,
 }: {
   app: AppView;
   grantCount: number;
-  grants: GrantView[];
+  grants: Loadable<GrantView[]>;
+  reloadGrants: () => void;
   basePath: string;
   reload: () => void;
   requestFocus: (key: string) => void;
@@ -239,51 +242,22 @@ function AppBody({
         title="Who can reach this app"
         note="Every grant naming this app. Closing registration does not evict anyone already here; removing a grant does."
       >
-        {grants.length === 0 ? (
-          <Empty title="Nobody">
-            <p>
-              No account holds a grant in <span className={look.id}>{app.slug}</span>, so nobody can use it, not even
-              the owner account. For a newly registered app that is the expected state, not a fault.
-            </p>
-            <p>Issue grants from each account&rsquo;s page.</p>
-          </Empty>
-        ) : (
-          <div className={look.tableScroll}>
-            <table className={look.table}>
-              <caption>{plural(grants.length, "grant", "grants")}.</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Subject</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Granted</th>
-                  <th scope="col">By</th>
-                </tr>
-              </thead>
-              <tbody>
-                {grants.map((grant) => (
-                  <tr key={`${grant.subject}:${grant.role}`}>
-                    <th scope="row">
-                      <Link to={consoleHref(basePath, { kind: "account", subject: grant.subject })} className={look.id}>
-                        {grant.subject}
-                      </Link>
-                    </th>
-                    <td>
-                      <span className={look.id}>{grant.role}</span>
-                    </td>
-                    <td className={look.when}>
-                      <time dateTime={grant.grantedAt} title={grant.grantedAt}>
-                        {formatWhen(grant.grantedAt)}
-                      </time>
-                    </td>
-                    <td>
-                      <span className={look.id}>{grant.grantedBy}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {grants.state === "loading" ? <p className={look.lede}>Loading the grants…</p> : null}
+
+        {grants.state === "failed" ? (
+          <>
+            <Alert tone="error" title="The grants did not load">
+              {grants.message}
+            </Alert>
+            <div className={look.actions}>
+              <button type="button" className={look.btn} onClick={reloadGrants}>
+                Try again
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {grants.state === "ready" ? <GrantList slug={app.slug} grants={grants.data} basePath={basePath} /> : null}
       </Panel>
 
       <OidcClientPanel key={app.updatedAt} app={app} reload={reload} requestFocus={requestFocus} />
@@ -369,8 +343,10 @@ function AppBody({
           again. A reopen must not inherit an answer nobody re-checked.
         </p>
         <p>
-          The {plural(grants.length, "person", "people")} already holding a grant here keep it. Closing registration
-          stops new strangers; it does not evict anyone.
+          {grants.state === "ready"
+            ? `The ${plural(grants.data.length, "person", "people")} already holding a grant here keep it.`
+            : "Everyone already holding a grant here keeps it."}{" "}
+          Closing registration stops new strangers; it does not evict anyone.
         </p>
       </Confirm>
 
@@ -401,5 +377,64 @@ function AppBody({
         </p>
       </Confirm>
     </>
+  );
+}
+
+function GrantList({
+  slug,
+  grants,
+  basePath,
+}: {
+  slug: string;
+  grants: GrantView[];
+  basePath: string;
+}): React.JSX.Element {
+  if (grants.length === 0) {
+    return (
+      <Empty title="Nobody">
+        <p>
+          No account holds a grant in <span className={look.id}>{slug}</span>, so nobody can use it, not even the owner
+          account. For a newly registered app that is the expected state, not a fault.
+        </p>
+        <p>Issue grants from each account&rsquo;s page.</p>
+      </Empty>
+    );
+  }
+  return (
+    <div className={look.tableScroll}>
+      <table className={look.table}>
+        <caption>{plural(grants.length, "grant", "grants")}.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Subject</th>
+            <th scope="col">Role</th>
+            <th scope="col">Granted</th>
+            <th scope="col">By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {grants.map((grant) => (
+            <tr key={`${grant.subject}:${grant.role}`}>
+              <th scope="row">
+                <Link to={consoleHref(basePath, { kind: "account", subject: grant.subject })} className={look.id}>
+                  {grant.subject}
+                </Link>
+              </th>
+              <td>
+                <span className={look.id}>{grant.role}</span>
+              </td>
+              <td className={look.when}>
+                <time dateTime={grant.grantedAt} title={grant.grantedAt}>
+                  {formatWhen(grant.grantedAt)}
+                </time>
+              </td>
+              <td>
+                <span className={look.id}>{grant.grantedBy}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

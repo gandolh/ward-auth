@@ -885,7 +885,7 @@ brief. Nothing was built.
   the Back button after "Sign in with Ward" no longer lands on a dead page.
 - [Brief 21](briefs/done/21-a-failed-sign-in-with-ward-is-in-the-log.md), A failed sign-in with Ward is in the log:
   Ward's log names the reason when an app's sign-in is refused or breaks.
-- [Brief 22](briefs/todo/22-the-console-says-when-a-list-did-not-load.md), The console says when a list did not load:
+- [Brief 22](briefs/done/22-the-console-says-when-a-list-did-not-load.md), The console says when a list did not load:
   a list that failed to load is no longer shown as an empty one.
 - [Brief 23](briefs/todo/23-the-audit-log-names-every-event.md), The audit log names every event: nine events that
   showed as raw codes have a name, a weight and a place in the filter.
@@ -921,4 +921,10 @@ says "This sign-in is over", and a used or expired sign-in says so before it ask
 An app's "Sign in with Ward" that fails (a wrong client key, an unlisted return address, a database error) left only
 "request completed" in Ward's log. It now writes one line naming the app and the reason. Not deployed. See
 [the brief](briefs/done/21-a-failed-sign-in-with-ward-is-in-the-log.md).
+
+## [2026-12-22] done | Brief 22: the console says when a list did not load
+
+A failed grants list read as "Nobody", a failed app list left an empty choice, and a console opened while Ward was down
+asked for a password without saying why. Each now says what didn't load, and the two lists have "Try again". Not
+deployed. See [the brief](briefs/done/22-the-console-says-when-a-list-did-not-load.md).
 

@@ -24,6 +24,7 @@ export {
   type ResolvedSession,
   type SeedResult,
   type SeedUser,
+  type SignedIn,
   type StartSessionOptions,
 } from "./core/accounts.js";
 export { clearedCookie, readCookie, secureCookiesFor, serializeCookie, type CookieOptions } from "./core/cookie.js";

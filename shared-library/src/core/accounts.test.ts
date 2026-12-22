@@ -12,7 +12,7 @@ import {
   type Accounts,
 } from "./accounts.js";
 import { UsernamePolicyError, hashSessionToken } from "./identifiers.js";
-import { PasswordPolicyError, spendDummyHash, verifyPassword } from "./password.js";
+import { PasswordPolicyError, hashPassword, spendDummyHash, verifyPassword } from "./password.js";
 import { createSqliteStore, type SqliteAuthStore } from "../store/sqlite.js";
 import { UserIdTakenError, UsernameTakenError } from "../store/types.js";
 
@@ -20,6 +20,7 @@ vi.mock("./password.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./password.js")>();
   return {
     ...actual,
+    hashPassword: vi.fn(actual.hashPassword),
     spendDummyHash: vi.fn(actual.spendDummyHash),
     verifyPassword: vi.fn(actual.verifyPassword),
   };
@@ -192,6 +193,85 @@ describe("checkPassword", () => {
   });
 });
 
+/** Runs `meanwhile` once, after the next password check has its answer and before the caller gets it. */
+async function duringTheNextCheck(meanwhile: () => Promise<unknown>): Promise<void> {
+  const { verifyPassword: check } = await vi.importActual<typeof import("./password.js")>("./password.js");
+  vi.mocked(verifyPassword).mockImplementationOnce(async (password, stored) => {
+    const ok = await check(password, stored);
+    await meanwhile();
+    return ok;
+  });
+}
+
+/** The same for the next new password's hash. */
+async function duringTheNextHash(meanwhile: () => Promise<unknown>): Promise<void> {
+  const { hashPassword: hash } = await vi.importActual<typeof import("./password.js")>("./password.js");
+  vi.mocked(hashPassword).mockImplementationOnce(async (password) => {
+    const hashed = await hash(password);
+    await meanwhile();
+    return hashed;
+  });
+}
+
+describe("signIn", () => {
+  let userId: string;
+
+  beforeEach(async () => {
+    userId = (await accounts.createUser({ username: "alice", password: "correct horse", role: "member" })).id;
+  });
+
+  it("opens a session for the right password, under any casing of the name", async () => {
+    const signedIn = await accounts.signIn("ALICE", "correct horse");
+
+    expect(signedIn?.user).toEqual({
+      id: userId,
+      username: "alice",
+      role: "member",
+      hasPassword: true,
+      disabled: false,
+    });
+    expect(signedIn?.session).toMatchObject({ userId, origin: "local", wardSid: null });
+    expect((await accounts.resolveSession(signedIn?.token))?.user.id).toBe(userId);
+  });
+
+  it("opens nothing for a wrong password, an unknown name, no password or a disabled user, at one hash each", async () => {
+    await accounts.createUser({ username: "from-ward", role: "member" });
+    expect(await accounts.signIn("alice", "wrong horse")).toBeUndefined();
+    expect(verifyPassword).toHaveBeenCalledTimes(1);
+    expect(await accounts.signIn("nobody", "correct horse")).toBeUndefined();
+    expect(await accounts.signIn("from-ward", "correct horse")).toBeUndefined();
+    expect(spendDummyHash).toHaveBeenCalledTimes(2);
+    store.setDisabled(userId, clock, clock);
+    expect(await accounts.signIn("alice", "correct horse")).toBeUndefined();
+    expect(verifyPassword).toHaveBeenCalledTimes(2);
+    expect(store.deleteUserSessions(userId)).toBe(0);
+  });
+
+  it.each([
+    { what: "a password set", change: () => accounts.setPassword(userId, "a reset password") },
+    { what: "a disable", change: () => accounts.disableUser(userId) },
+  ])("opens nothing when $what lands during the check", async ({ change }) => {
+    await duringTheNextCheck(change);
+    expect(await accounts.signIn("alice", "correct horse")).toBeUndefined();
+    expect(store.deleteUserSessions(userId)).toBe(0);
+  });
+
+  it("ends the session it stored when a password is set right after", async () => {
+    const racing = createAccounts({
+      now: () => clock,
+      store: {
+        ...store,
+        createSession: async (session) => {
+          store.createSession(session);
+          store.setPasswordHash(userId, "another hash", clock);
+        },
+      },
+    });
+    expect(await racing.signIn("alice", "correct horse")).toBeUndefined();
+    expect(store.deleteUserSessions(userId)).toBe(0);
+  });
+});
+
 describe("sessions", () => {
   let userId: string;
 
@@ -311,6 +391,30 @@ describe("changePassword", () => {
 
   it("checks the new password's policy before anything else", async () => {
     await expect(accounts.changePassword(userId, "wrong horse", "short")).rejects.toBeInstanceOf(PasswordPolicyError);
+  });
+
+  it.each([
+    { when: "the check of the old password", during: duringTheNextCheck },
+    { when: "the hash of the new one", during: duringTheNextHash },
+  ])("keeps a password that was set during $when, and answers false", async ({ during }) => {
+    const reset = await hashPassword("a reset password");
+    await during(async () => {
+      store.setPasswordHash(userId, reset, clock);
+      store.deleteUserSessions(userId);
+    });
+
+    expect(await accounts.changePassword(userId, "correct horse", "battery staple")).toBe(false);
+
+    expect(await accounts.verifyCredentials("alice", "a reset password")).toBeDefined();
+    expect(await accounts.verifyCredentials("alice", "battery staple")).toBeUndefined();
+  });
+
+  it("changes nothing for a user who is disabled meanwhile", async () => {
+    await duringTheNextHash(() => accounts.disableUser(userId));
+    expect(await accounts.changePassword(userId, "correct horse", "battery staple")).toBe(false);
+
+    await accounts.enableUser(userId);
+    expect(await accounts.verifyCredentials("alice", "correct horse")).toBeDefined();
   });
 });
 

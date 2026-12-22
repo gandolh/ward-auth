@@ -86,6 +86,13 @@ export interface StartSessionOptions {
   wardSid?: string | null;
 }
 
+/** What `signIn` opened (1.4.0). `token` is the cookie value and is not stored. */
+export interface SignedIn {
+  user: AuthUser;
+  token: string;
+  session: SessionRecord;
+}
+
 export interface Accounts {
   readonly store: AuthStore;
   /**
@@ -132,6 +139,17 @@ export interface Accounts {
    */
   verifyCredentials(username: string, password: string): Promise<AuthUser | undefined>;
   /**
+   * The password check and the session it opens, in one call (1.4.0).
+   * `undefined` for everything `verifyCredentials` refuses, at the same cost,
+   * and for a password that was replaced, or a user who was disabled, while it
+   * ran. The session is stored first and the user read again after it, so a
+   * password change at the same moment always ends it: either the change finds
+   * the session, or this call finds the new hash. An app that opens its own
+   * local sessions uses this rather than `verifyCredentials` and
+   * `startSession`.
+   */
+  signIn(username: string, password: string): Promise<SignedIn | undefined>;
+  /**
    * The password check by user id, for a signed-in user asked for their
    * password again before a change that is not a password change: linking or
    * unlinking Ward (1.0.0). Changes nothing: no session ends, nothing is
@@ -142,9 +160,11 @@ export interface Accounts {
   checkPassword(userId: string, password: string): Promise<boolean>;
   /**
    * Change a password given the current one. Returns `false` for a wrong
-   * current password (including a user with none). On success **ends every
-   * other session the user holds** — the point of changing a password after a
-   * leak — and keeps `keepSessionIdHash`, the one the change came from.
+   * current password (including a user with none), and when the password was
+   * set or the user disabled while this ran: the newer password stays. On
+   * success **ends every other session the user holds** — the point of
+   * changing a password after a leak — and keeps `keepSessionIdHash`, the one
+   * the change came from.
    * Throws `PasswordPolicyError` for a bad new password, before any hashing.
    */
   changePassword(
@@ -242,7 +262,7 @@ export function createAccounts(options: AccountsOptions): Accounts {
     return toAuthUser(created);
   }
 
-  async function verifyCredentials(username: string, password: string): Promise<AuthUser | undefined> {
+  async function provenUser(username: string, password: string): Promise<UserRecord | undefined> {
     const user = await store.findUserByFoldedUsername(foldUsername(username));
 
     const ok =
@@ -250,8 +270,31 @@ export function createAccounts(options: AccountsOptions): Accounts {
         ? await spendDummyHash(password)
         : await verifyPassword(password, user.passwordHash);
 
-    if (user === undefined || !ok || user.disabledAt !== null) return undefined;
-    return toAuthUser(user);
+    return user === undefined || !ok || user.disabledAt !== null ? undefined : user;
+  }
+
+  async function verifyCredentials(username: string, password: string): Promise<AuthUser | undefined> {
+    const user = await provenUser(username, password);
+    return user === undefined ? undefined : toAuthUser(user);
+  }
+
+  /** The user as stored now, unless the password checked against `proven` is gone or the user is disabled. */
+  async function stillProven(proven: UserRecord): Promise<UserRecord | undefined> {
+    const current = await store.findUserById(proven.id);
+    return current?.passwordHash === proven.passwordHash && current.disabledAt === null ? current : undefined;
+  }
+
+  async function signIn(username: string, password: string): Promise<SignedIn | undefined> {
+    const proven = await provenUser(username, password);
+    if (proven === undefined) return undefined;
+
+    const opened = await storeSession(proven.id, "local", null);
+    const current = await stillProven(proven);
+    if (current === undefined) {
+      await store.deleteSession(opened.session.idHash);
+      return undefined;
+    }
+    return { user: toAuthUser(current), ...opened };
   }
 
   async function checkPassword(userId: string, password: string): Promise<boolean> {
@@ -279,12 +322,18 @@ export function createAccounts(options: AccountsOptions): Accounts {
         : await verifyPassword(currentPassword, user.passwordHash);
     if (user === undefined || !ok) return false;
 
-    await setPassword(userId, newPassword, keepSessionIdHash);
+    const hash = await hashPassword(newPassword);
+    if ((await stillProven(user)) === undefined) return false;
+    await storePassword(userId, hash, keepSessionIdHash);
     return true;
   }
 
   async function setPassword(userId: string, newPassword: string, keepSessionIdHash?: string): Promise<void> {
-    const hash = await hashPassword(newPassword);
+    await storePassword(userId, await hashPassword(newPassword), keepSessionIdHash);
+  }
+
+  /** The hash first, then the sessions: `signIn` relies on this order. */
+  async function storePassword(userId: string, hash: string, keepSessionIdHash?: string): Promise<void> {
     await store.setPasswordHash(userId, hash, now());
     await store.deleteUserSessions(userId, keepSessionIdHash);
   }
@@ -302,6 +351,14 @@ export function createAccounts(options: AccountsOptions): Accounts {
     const user = await store.findUserById(userId);
     if (user !== undefined && user.disabledAt !== null) throw new UserDisabledError();
 
+    return storeSession(userId, origin, wardSid);
+  }
+
+  async function storeSession(
+    userId: string,
+    origin: SessionOrigin,
+    wardSid: string | null,
+  ): Promise<{ token: string; session: SessionRecord }> {
     const token = generateSessionToken();
     const at = now();
     const session: SessionRecord = {
@@ -391,6 +448,7 @@ export function createAccounts(options: AccountsOptions): Accounts {
       return toAuthUser({ ...user, disabledAt: null });
     },
     verifyCredentials,
+    signIn,
     checkPassword,
     changePassword,
     setPassword,

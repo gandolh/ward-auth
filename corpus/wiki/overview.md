@@ -45,7 +45,7 @@ built, unminified library in `shared-library/`. Each app copies it into
   `/introspect` went too.
 - `ui/`: the login page, self-service and the console, with a "Sign in with
   Ward" panel per app for its redirect URIs and public key.
-- `shared-library/`: the library, at 1.3.0; each app vendors a version of its
+- `shared-library/`: the library, at 1.4.0; each app vendors a version of its
   own ([status.md](./status.md) lists them).
 - `docs/`: the Docusaurus site at `/ward/docs`, and `docs/cutover-oidc.md`, the
   owner's runbook for taking the redesign to production (done 2026-10-13).

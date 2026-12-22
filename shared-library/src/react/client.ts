@@ -324,20 +324,30 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     }
   }
 
-  async function errorFrom(response: Response): Promise<AuthError> {
-    let payload: unknown;
+  async function readObject(response: Response): Promise<Record<string, unknown> | undefined> {
     try {
-      payload = await response.json();
+      const payload: unknown = await response.json();
+      return typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : undefined;
     } catch {
-      payload = undefined;
+      return undefined;
     }
-    const record = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {};
+  }
+
+  async function errorFrom(response: Response): Promise<AuthError> {
+    const record = (await readObject(response)) ?? {};
     const error: AuthError = {
       code: typeof record.error === "string" ? record.error : "unknown",
       status: response.status,
     };
     if (typeof record.retryAfterSeconds === "number") error.retryAfterSeconds = record.retryAfterSeconds;
     return error;
+  }
+
+  /** A success that carries no JSON object, such as a proxy's own page, is an error like any unreadable answer. */
+  async function bodyFrom<T>(response: Response): Promise<{ ok: true; body: T } | { ok: false; error: AuthError }> {
+    const body = await readObject(response);
+    if (body === undefined) return { ok: false, error: { code: "unknown", status: response.status } };
+    return { ok: true, body: body as T };
   }
 
   async function refresh(): Promise<SessionState> {
@@ -349,7 +359,8 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
         } else if (!response.ok) {
           setState({ status: "error", error: await errorFrom(response) });
         } else {
-          setState(stateFromBody((await response.json()) as SessionBody));
+          const read = await bodyFrom<SessionBody>(response);
+          setState(read.ok ? stateFromBody(read.body) : { status: "error", error: read.error });
         }
         return state;
       } finally {
@@ -367,8 +378,9 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
       if (response.status === 401 && error.code === "unauthorized") setState(signedOut());
       return { ok: false, error };
     }
-    const { url } = (await response.json()) as { url: string };
-    navigate(url);
+    const read = await bodyFrom<{ url: string }>(response);
+    if (!read.ok) return read;
+    navigate(read.body.url);
     return { ok: true };
   }
 
@@ -390,7 +402,9 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     const response = await request("POST", path, body);
     if (!(response instanceof Response)) return { ok: false, error: response };
     if (!response.ok) return { ok: false, error: await errorFrom(response) };
-    setState(stateFromBody((await response.json()) as SessionBody));
+    const read = await bodyFrom<SessionBody>(response);
+    if (!read.ok) return read;
+    setState(stateFromBody(read.body));
     return { ok: true };
   }
 
@@ -427,7 +441,9 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     async renameUser(username) {
       const result = await act("/username", { username });
       if (!result.ok) return result;
-      setState(stateFromBody((await result.response.json()) as SessionBody));
+      const read = await bodyFrom<SessionBody>(result.response);
+      if (!read.ok) return read;
+      setState(stateFromBody(read.body));
       return { ok: true };
     },
     startWardSignIn: (startOptions = {}) =>
@@ -437,8 +453,9 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     async unlinkWard(currentPassword) {
       const result = await act("/ward/unlink", { currentPassword });
       if (!result.ok) return result;
-      const { signedOut: ended } = (await result.response.json()) as { signedOut: boolean };
-      if (ended) setState(signedOut());
+      const read = await bodyFrom<{ signedOut: boolean }>(result.response);
+      if (!read.ok) return read;
+      if (read.body.signedOut) setState(signedOut());
       else await refresh();
       return { ok: true };
     },
@@ -454,9 +471,10 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     async signOutOfWard() {
       const result = await act("/ward/logout");
       if (!result.ok) return result;
-      const { url } = (await result.response.json()) as { url: string | null };
+      const read = await bodyFrom<{ url: string | null }>(result.response);
+      if (!read.ok) return read;
       setState(signedOut());
-      if (url !== null) navigate(url);
+      if (read.body.url !== null) navigate(read.body.url);
       return { ok: true };
     },
     getWardResult: () => wardResult,

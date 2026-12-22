@@ -43,7 +43,7 @@ import { CLIENT_ASSERTION_TYPE, importClientKey, signClientAssertion, type Clien
  *   the authenticated token request.
  */
 
-/** Answers are cached this long per Ward session: the revoke-everywhere bound. */
+/** Answers are cached this long per Ward session, counted from the question: the revoke-everywhere bound. */
 export const SESSION_STATUS_CACHE_SECONDS = 30;
 
 /** Default timeout for discovery, the code exchange and the session check. */
@@ -259,11 +259,13 @@ export async function createWardClient(options: WardClientOptions): Promise<Ward
     const pending = statusInflight.get(cacheKey);
     if (pending !== undefined) return pending;
 
+    // Ward may end the session right after it answered, so the 30 seconds start before the question leaves.
+    const askedAt = now();
     const request = askSessionStatus(wardSid, subject)
       .then((status) => {
         statusCache.set(cacheKey, {
           status,
-          expiresAt: now() + SESSION_STATUS_CACHE_SECONDS * 1000,
+          expiresAt: askedAt + SESSION_STATUS_CACHE_SECONDS * 1000,
         });
         pruneStatusCache();
         return status;

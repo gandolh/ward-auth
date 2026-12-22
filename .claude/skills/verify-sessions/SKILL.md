@@ -1,14 +1,15 @@
 ---
 name: verify-sessions
-description: Model-checks a Ward session's refresh tokens and the sign-ins and password changes that open one, so that a session that ended stays ended, a new password stays the password, and a tab that is still signed in says so. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, POST /login, POST /account/password, the console's disable or password change, or the account page's readSession, and when check-models.mjs says verify-sessions failed.
+description: Model-checks a Ward session's refresh tokens and the sign-ins and password changes that open one, so that a session that ended stays ended, a new password stays the password, and a tab that is still signed in says so. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, POST /login, POST /account/password, the console's disable or password change, the library's checkSession, or the account page's readSession, and when check-models.mjs says verify-sessions failed.
 ---
 
 # Verify the refresh tokens of a session
 
-Two small TLA+ models of the code, checked by TLC in every order the steps can happen, and a replay of their paths on
+Three small TLA+ models of the code, checked by TLC in every order the steps can happen, and a replay of their paths on
 the real code. A session is a row of refresh tokens, each used once and replaced by the next. `Sessions.tla` follows
 the tokens of open sessions. `SignIns.tla` follows a sign-in and a password change, which wait for the password check
-while something else happens to the account.
+while something else happens to the account. `AppCheck.tla` follows an app that asks Ward about a session and keeps the
+answer.
 
 | Rule in `Sessions.tla` | The harm when it breaks |
 |---|---|
@@ -25,6 +26,10 @@ while something else happens to the account.
 | `NoSessionFromBeforeADisable`: a sign-in begun before a disable opens no session | You enable an account again, and an old sign-in is in it |
 | `ANewPasswordIsNotUndone`: a change that proved an older password replaces no newer one | Somebody who knows the old password takes the account back |
 | `AnEndedSessionOpensNoOther`: a password change from a session that ended changes nothing | A device you signed out gets a new session and signs you out |
+
+| Rule in `AppCheck.tla` | The harm when it breaks |
+|---|---|
+| `AnAppSeesTheEndInTime`: an app lets nobody in more than 30 seconds after the session ended | You sign out everywhere, and an app stays open for longer than we say |
 
 ## What it found
 
@@ -60,6 +65,9 @@ part of that out, and each breaks one rule:
 - `SignIns.change-trusts-its-read.cfg`: a password change that writes on the row it read before.
 - `SignIns.change-forgets-its-session.cfg`: a password change that reads the account again, and not its session.
 
+`AppCheck.today.cfg` holds: `checkSession` keeps an answer for 30 seconds from the moment before it asks.
+`AppCheck.from-the-answer.cfg` counts from the answer, which may take five seconds to arrive, and breaks the rule.
+
 ## Run it
 
 ```sh
@@ -68,8 +76,8 @@ npx vitest run replay
 ```
 
 The first needs Java 11 or later and takes about a minute. The second runs `api/src/auth/sessions.replay.test.ts` and
-`api/src/auth/ended-session-change.replay.test.ts` on the real routes and `ui/src/lib/session.replay.test.ts` on the
-page's code. A test that is expected to fail (`it.fails`)
+`api/src/auth/ended-session-change.replay.test.ts` on the real routes, `ui/src/lib/session.replay.test.ts` on the
+page's code and `shared-library/src/ward/app-check.replay.test.ts` on the library's client. A test that is expected to fail (`it.fails`)
 names the rule its bug breaks. It turns red once the bug is gone.
 
 ## When you change the code
@@ -92,5 +100,6 @@ names the rule its bug breaks. It turns red once the bug is gone.
   limit, and two refreshes in the same millisecond.
 - `SignIns.tla` has two sign-ins, two password changes and three things an admin does. Its sessions have no tokens, and
   a password change moves the browser to a new session. "Sign out my other devices" is `AdminEndsAll`.
+- `AppCheck.tla` counts time in steps of 2.5 seconds, with one session and one call at a time.
 - Left out of `SignIns.tla`: an account that is deleted, and one whose username changes.
 - Also left out: a browser without Web Locks, or one that refuses the lock. Its tabs read out of turn, so both broken rules can happen to them.

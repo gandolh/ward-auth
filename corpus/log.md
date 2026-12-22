@@ -978,3 +978,11 @@ server changed too, so it needs `node cli.ts ward all`. See
 account's own password change does the same, and it needs its own session to be live there. The answers are the ones a
 wrong password, a disabled account and a signed-out caller get. The `verify-sessions` skill has a second model,
 `SignIns.tla`, and a replay on the real routes. Not deployed; it needs `node cli.ts ward all`.
+
+## [2026-12-22] done | ward-auth 1.4.0
+
+`isPublic` gets the matched route's pattern as its second argument, and `accounts.signIn` checks a password and opens
+the session in one call. A password that is set or a user who is disabled while a sign-in or a password change runs is
+seen by both. The answer about a Ward session is kept for 30 seconds from the question, which `AppCheck.tla` in the
+`verify-sessions` skill checks. A success that carries no JSON is an error in the React hooks. No migration, route,
+cookie or error body changes. The libraries repository's copy is 1.4.0 too. Apps take it on their own.

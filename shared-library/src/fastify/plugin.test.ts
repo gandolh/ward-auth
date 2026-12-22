@@ -244,6 +244,32 @@ describe("a cookie sent more than once", () => {
   });
 });
 
+describe("a password set while a sign-in is under way", () => {
+  it("answers the sign-in as a wrong password, and leaves no session", async () => {
+    const db = new Database(":memory:");
+    const store = createSqliteStore(db);
+    const others = createAccounts({ store, now: () => clock });
+    const accounts = createAccounts({
+      now: () => clock,
+      store: {
+        ...store,
+        createSession: async (session) => {
+          await others.setPassword(session.userId, "a reset password");
+          store.createSession(session);
+        },
+      },
+    });
+    const h = await build({ accounts }, db);
+
+    const late = await login(h, "alice", "correct horse");
+
+    expect(late.statusCode).toBe(401);
+    expect(late.json()).toEqual({ error: "invalid_credentials" });
+    expect(late.headers["set-cookie"]).toBeUndefined();
+    expect(store.deleteUserSessions((await others.findUserByUsername("alice"))!.id)).toBe(0);
+  });
+});
+
 describe("the guard", () => {
   it("lets allowlisted routes, the plugin's own public routes and preflights through", async () => {
     const h = await build();
@@ -263,6 +289,18 @@ describe("the guard", () => {
   it("accepts an isPublic predicate for what patterns cannot say", async () => {
     const h = await build({ isPublic: (request) => request.url.startsWith("/nested") });
     expect((await h.app.inject({ method: "GET", url: "/nested" })).statusCode).toBe(200);
+  });
+
+  it("gives isPublic the matched route's pattern, however the address was typed", async () => {
+    const h = await build({ isPublic: (_request, path) => path !== "/me" });
+    expect((await h.app.inject({ method: "GET", url: "/%6de?x=1" })).statusCode).toBe(401);
+    expect((await h.app.inject({ method: "GET", url: "/nested" })).statusCode).toBe(200);
+  });
+
+  it("gives isPublic the address without its query when no route matched", async () => {
+    const h = await build({ isPublic: (_request, path) => path === "/no/such/route" });
+    expect((await h.app.inject({ method: "GET", url: "/no/such/route?x=1" })).statusCode).toBe(404);
+    expect((await h.app.inject({ method: "GET", url: "/another/route" })).statusCode).toBe(401);
   });
 
   it("guards the password route: no session, no change", async () => {

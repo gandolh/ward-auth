@@ -48,6 +48,9 @@ integration (the `client/` package, `/introspect`, the app key and the dev
   the sign-in form's state and its submit; it renders nothing.
 - **`sameOrigin(request, publicOrigin)`** (server bundle, 1.3.0): the
   plugin's origin check, for guarding the app's own writes.
+- **`accounts.signIn(username, password)`** (server bundle, 1.4.0): the
+  password check and the session it opens, in one call. The plugin's own
+  `/login` uses it; an app with its own sign-in route does too.
 
 Everything below uses `myapp` and `https://example.com`. Put your app's slug,
 paths and origin in their place.
@@ -194,8 +197,18 @@ app.delete("/items/:id", { preHandler: requireRole("admin") }, deleteItem);
   `"METHOD /pattern"` or `"/pattern"` (any method), matched against the
   **route pattern** Fastify resolved, not the raw URL. `GET` entries also cover
   `HEAD`. For what a list cannot say, such as a static-file wildcard, pass
-  `isPublic: (request) => boolean`. The plugin's own public routes and
+  `isPublic: (request, path) => boolean`. The plugin's own public routes and
   `OPTIONS` preflights are added for you.
+- **In `isPublic`, decide on `path`, never on `request.url`** (1.4.0). `path`
+  is the matched route's pattern (`/api/board`, `/api/items/:id`, `/*`), or
+  the address without its query when no route matched. `request.url` is the
+  address as it was typed, not decoded: `/%61pi/board` reaches the route
+  `/api/board` and doesn't start with `/api/`.
+
+  ```ts
+  isPublic: (_request, path) => !path.startsWith("/api/"),
+  ```
+
 - A guarded request without a live session gets
   `401 { "error": "unauthorized", "reason"?: <code> }`.
 - `request.auth` is `{ user: { id, username, role, hasPassword }, session: {

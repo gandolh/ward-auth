@@ -169,8 +169,20 @@ export interface WardAuthOptions {
    * public routes and every `OPTIONS` preflight are added automatically.
    */
   publicRoutes?: readonly string[];
-  /** For anything `publicRoutes` cannot say, such as a static-file wildcard. */
-  isPublic?: (request: FastifyRequest) => boolean;
+  /**
+   * For anything `publicRoutes` cannot say, such as a static-file wildcard.
+   *
+   * Decide on **`path`** (1.4.0), not on `request.url`. `path` is the pattern
+   * of the route Fastify matched (`/api/board`, `/api/items/:id`, `/*`), or,
+   * when none matched, the address without its query. `request.url` is the
+   * address as it was typed: it is not decoded, so `/%61pi/board` reaches the
+   * route `/api/board` and does not start with `/api/`.
+   *
+   * ```ts
+   * isPublic: (_request, path) => !path.startsWith("/api/"),
+   * ```
+   */
+  isPublic?: (request: FastifyRequest, path: string) => boolean;
   /**
    * Session checks, run in order, after the library's own Ward check. See
    * `SessionValidator`.
@@ -259,7 +271,7 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
       const method = request.method === "HEAD" ? "GET" : request.method;
       if (publicRoutes.has(`* ${pattern}`) || publicRoutes.has(`${method} ${pattern}`)) return true;
     }
-    return options.isPublic?.(request) ?? false;
+    return options.isPublic?.(request, pattern ?? withoutQuery(request.url)) ?? false;
   }
 
   function sessionCookie(token: string, expiresAt: number): string {
@@ -365,8 +377,8 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
           }
 
           const account = foldUsername(body.username);
-          const user = await accounts.verifyCredentials(body.username, body.password);
-          if (user === undefined) {
+          const signedIn = await accounts.signIn(body.username, body.password);
+          if (signedIn === undefined) {
             attempt.fail(account);
             return reply.code(401).send({ error: "invalid_credentials" });
           }
@@ -376,7 +388,7 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
           if (previous !== undefined) await accounts.endSession(previous);
           await accounts.deleteExpiredSessions();
 
-          const { token, session } = await accounts.startSession(user.id);
+          const { user, token, session } = signedIn;
           reply.header("set-cookie", sessionCookie(token, session.expiresAt));
           return reply.code(200).send(await sessionBody(user, session));
         } finally {
@@ -584,6 +596,10 @@ function resolveTrustedProxies(option: readonly string[] | undefined): TrustedPr
   } catch (error) {
     throw new TypeError(`wardAuth: ${source}: ${(error as Error).message}`, { cause: error });
   }
+}
+
+function withoutQuery(url: string): string {
+  return url.split("?", 1)[0] ?? "";
 }
 
 function normaliseRoutePrefix(prefix: string): string {

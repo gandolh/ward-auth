@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { configureAuth, createAuthClient, readWardResult } from "./client.js";
+import { configureAuth, createAuthClient, readWardResult, type AuthClient } from "./client.js";
 import {
   useChangePassword,
   useLogin,
@@ -173,6 +173,40 @@ describe("createAuthClient", () => {
     });
     expect(await client.register("alice", "long enough")).toEqual({ ok: true });
     expect(client.getState()).toMatchObject({ status: "signed_in" });
+  });
+});
+
+describe("a 200 that is not the JSON it should be", () => {
+  const unknown = { code: "unknown", status: 200 };
+  const page = async (): Promise<Response> =>
+    new Response("<!doctype html><title>Back soon</title>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+
+  it.each([
+    { what: "an HTML page", fetch: page },
+    { what: "JSON that is not an object", fetch: async () => json(200, null) },
+  ])("leaves loading for an error when the session read gets $what", async ({ fetch }) => {
+    const client = createAuthClient({ basePath: "/a", fetch });
+    await client.refresh();
+    expect(client.getState()).toEqual({ status: "error", error: unknown });
+  });
+
+  it.each([
+    { call: "login", act: (client: AuthClient) => client.login("alice", "correct horse") },
+    { call: "startWardSignIn", act: (client: AuthClient) => client.startWardSignIn() },
+    { call: "renameUser", act: (client: AuthClient) => client.renameUser("Alicia") },
+    { call: "unlinkWard", act: (client: AuthClient) => client.unlinkWard("correct horse") },
+    { call: "signOutOfWard", act: (client: AuthClient) => client.signOutOfWard() },
+  ])("gives $call its error, goes nowhere and keeps the state", async ({ act }) => {
+    const navigate = vi.fn();
+    const client = createAuthClient({ basePath: "/a", fetch: page, navigate });
+    const before = client.getState();
+
+    expect(await act(client)).toEqual({ ok: false, error: unknown });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(client.getState()).toEqual(before);
   });
 });
 

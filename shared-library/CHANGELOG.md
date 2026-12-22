@@ -7,6 +7,48 @@ upgrade note** saying exactly what the app must change.
 Schema changes are migrations the library applies itself on
 `createSqliteStore`; a note says when one is added, and never to edit one.
 
+## 1.4.0 — 2026-12-22
+
+`isPublic` gets the matched route's pattern, and four answers hold when
+something else happens at the same moment. One method and one type are added.
+No route, cookie, error body or migration changes, and nothing an app calls
+today changes its shape.
+
+- `isPublic(request, path)`: `path` is the pattern of the route Fastify
+  matched, or the address without its query when none matched. Decide on it
+  instead of `request.url`, which is the address as it was typed, not decoded.
+- `accounts.signIn(username, password)` checks the password and opens the
+  session in one call (the type is `SignedIn`). It stores the session, reads
+  the user again and ends the session when the password was replaced or the
+  user disabled meanwhile. `undefined` stands for every refusal, as in
+  `verifyCredentials`. The plugin's `POST /login` uses it and answers
+  `401 invalid_credentials`.
+- `changePassword` hashes the new password, then reads the user again. It
+  writes only while the stored password is the one it checked and the user is
+  not disabled; otherwise it answers `false`, and `POST /password` a
+  `401 invalid_credentials`.
+- The answer about a Ward session is kept for 30 seconds from the moment
+  before the app asks, so an ended session is refused within 30 seconds
+  however long the answer took.
+- In the React bundle, a success whose body is not a JSON object, such as a
+  proxy's own page, is the error `unknown` with its status. The session state
+  becomes `error`, and `login`, `register`, `renameUser`, the Ward calls and
+  `signOutOfWard` answer `{ ok: false, error }`.
+
+Upgrade notes from 1.3.0:
+
+- Re-vendor both copies (`npm run vendor -- <server folder>/vendor/ward`,
+  then the same for the web folder). No migration, and no code has to change.
+- An app with an `isPublic` that reads `request.url` takes `path` instead:
+  `isPublic: (_request, path) => !path.startsWith("/api/")`. A predicate that
+  ignores the new argument keeps working as it did.
+- An app that opens its own local sessions with `verifyCredentials` and then
+  `startSession` calls `signIn` instead.
+- An app that passes `wardAuth` an `accounts` object it built itself gives it
+  `signIn` too. One from `createAccounts` has it.
+- An app on an older copy keeps working against the same Ward, and this
+  version against an older Ward: nothing they send each other changed.
+
 ## 1.3.0 — 2026-12-21
 
 One set of sign-in words, the sign-in form's submit and the origin check:

@@ -865,3 +865,7 @@ From 8.3.5. GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the netw
 ## [2026-12-22] filed | Brief 17, a checked model of sessions, and charts of the main flows
 
 My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: sessions. The brief names the rules and the files to read; what comes out goes to the owner first, because the repo is public. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/17-a-checked-model-of-sessions.md).
+
+## [2026-12-22] done | Dependencies: faulty packages moved
+
+From a dependency audit. `koa` 3.2.1 to 3.3.1, under `oidc-provider` (GHSA-hmmp-q352-cg4j, Host header validation). Outside input does not reach it here: `rewriteForProvider` sets `X-Forwarded-Host` from the configured issuer before `oidc-provider` sees a request, so this needs no deploy of its own. `parse5` 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84, docs build and tests), with a root override because `cheerio` and others still ask for 7; it also takes `entities` from 6.0.1 to 9.0.0. `semver` 6.3.1 to 6.3.2 (GHSA-rfgr-cjwv-66j6). `@playwright/test` 1.62.0 to 1.66.0, because its Chromium was eight majors behind Chrome. `npm run check`: 1491 tests passed and one in `config.proxies.test.ts` timed out at 5 s on a busy machine; that file passed alone (3 tests). The API, web and docs builds pass, and the browser specs (65 passed, 38 skipped).

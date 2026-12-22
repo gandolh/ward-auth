@@ -68,5 +68,6 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - Time is two events: ten seconds pass, fifteen minutes pass. The second one never happens in the middle of a request.
 - Left out: an answer that gets lost, a tab closed during its refresh, two refresh cookies in one request, the 30-day
   limit, and two refreshes in the same millisecond.
-- Also left out: a tab that waited more than ten seconds for its turn, and a browser without Web Locks. Both read out
+- Also left out: a password change, which moves the browser to a new session.
+- Also left out: a tab that waited more than five seconds for its turn, and a browser without Web Locks. Both read out
   of turn, so both broken rules can happen to them.

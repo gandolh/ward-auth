@@ -904,3 +904,8 @@ Two tabs on the account page, back after more than 15 minutes, both show the acc
 
 "Change password" and "Sign out my other devices" no longer answer "You're signed out" on a page left open: a refused call renews the session once, in the same turn the tabs take, and goes again. Empty password fields send nothing, and an old success notice no longer sits beside a new error. Not deployed. See [the brief](briefs/done/19-the-account-page-keeps-working-after-15-minutes.md).
 
+## [2026-12-22] fix | The wait for another tab ends before Ward's grace
+
+A tab waited up to ten seconds for its turn to refresh, as long as Ward forgives a replaced token, so a slow answer in
+the tab holding the turn could make the waiting tab show a token after the grace and end the session everywhere. The
+wait is five seconds now. The test of a wrong current password starts from a stale page. Not deployed.

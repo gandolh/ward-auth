@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WardApiError, changeOwnPassword, revokeOtherSessions } from "./api.js";
+import { changeOwnPassword, revokeOtherSessions } from "./api.js";
 import { readSession, withSession } from "./session.js";
 
 /** Ward as the page sees it, with the access cookie already run out. */
@@ -67,15 +67,36 @@ describe("withSession", () => {
 
   it("does not send a wrong current password twice", async () => {
     const server = ward();
-    server.calls.length = 0;
-    await readSession();
     const refused = withSession(() => changeOwnPassword("wrong", "a-new-password"));
-    await expect(refused).rejects.toBeInstanceOf(WardApiError);
-    expect(server.count("/account/password")).toBe(1);
+    await expect(refused).rejects.toMatchObject({ code: "invalid_credentials" });
+    expect(server.count("/account/password")).toBe(2);
   });
 });
 
 describe("readSession", () => {
+  it("reads out of turn when another tab holds the turn for too long", { timeout: 8_000 }, async () => {
+    ward();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let granted = () => {};
+    const holding = new Promise<void>((resolve) => {
+      granted = resolve;
+    });
+    const otherTab = navigator.locks.request("ward-session", () => {
+      granted();
+      return held;
+    });
+    await holding;
+    try {
+      await expect(readSession()).resolves.toMatchObject({ status: "signed-in", username: "alice" });
+    } finally {
+      release();
+      await otherTab;
+    }
+  });
+
   it("still renews in a browser without Web Locks", async () => {
     ward();
     vi.stubGlobal("navigator", {});

@@ -55,12 +55,14 @@ async function read(): Promise<Session> {
 }
 
 // The tabs of a browser share one refresh cookie, so they take turns: a tab that waited finds the session renewed and
-// doesn't refresh. Without Web Locks, or after ten seconds of waiting, it reads out of turn.
+// doesn't refresh. Without Web Locks, or after five seconds of waiting, it reads out of turn. Ward forgives a token
+// that was just replaced for ten seconds (REFRESH_RACE_GRACE_SECONDS), so the wait ends well inside that grace: a tab
+// that reads out of turn then still shows a token Ward won't end the session for.
 async function readInTurn(): Promise<Session> {
   if (!("locks" in navigator)) return read();
   let started = false;
   try {
-    return await navigator.locks.request("ward-session", { signal: AbortSignal.timeout(10_000) }, () => {
+    return await navigator.locks.request("ward-session", { signal: AbortSignal.timeout(5_000) }, () => {
       started = true;
       return read();
     });

@@ -68,7 +68,8 @@ All settled. None is open.
 Done 2026-12-22, in the commit ending in "(brief 18)". Not deployed.
 
 - **`readSession` takes a turn.** `readInTurn` in `ui/src/lib/session.ts` runs `read()` inside the `ward-session` Web
-  Lock. Without Web Locks, or after ten seconds of waiting, it reads out of turn.
+  Lock. Without Web Locks, or after ten seconds of waiting, it reads out of turn. (The wait became five seconds the
+  same day: ten was as long as Ward's grace for a replaced token.)
 - **The replays** pass without `.fails`, and both failed again with the lock taken out.
 - **The model:** the three `today` configs have `OneByOne = TRUE` and hold. `Sessions.looks-again.cfg` keeps
   `OneByOne = FALSE` and still breaks. The skill says what the model leaves out: a ten-second wait that ran out, and a

@@ -857,3 +857,7 @@ bundle exports `sameOrigin`. Nothing that exists changed. 1492 tests pass (61 ne
 791915c. The gate calls the vendored `check.mjs` and `check-fast.mjs`; the repo's own two copies are gone. The step
 list and the result are today's. See
 [briefs/done/16-house-style-1-10-0-the-vendored-check-and-fast-check.md](briefs/done/16-house-style-1-10-0-the-vendored-check-and-fast-check.md).
+
+## [2026-12-22] security | Vite 8.3.8
+
+From . GHSA-p4f5-76q4-ffq7 (critical): a dev server reachable from the network could be made to run code. Only the dev server and the build use Vite, so nothing needs a deploy. `npm run check` and the build pass.

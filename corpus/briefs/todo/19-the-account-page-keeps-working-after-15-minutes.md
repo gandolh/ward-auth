@@ -1,7 +1,6 @@
 # Brief 19: The account page keeps working after 15 minutes
 
-**Depends on:** brief 18, whose lock this one uses. Task 82 in vps-deploy changes the same page: build one after the
-other.
+**Depends on:** brief 18, whose lock this one uses.
 
 **Builder:** Sonnet: one retry, two small form fixes and tests.
 

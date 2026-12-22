@@ -1,6 +1,6 @@
 # Brief 22: The console says when a list did not load
 
-**Depends on:** none. Task 82 in vps-deploy changes `routes.tsx` too: build one after the other.
+**Depends on:** none.
 
 **Builder:** Sonnet: three screens, one rule.
 

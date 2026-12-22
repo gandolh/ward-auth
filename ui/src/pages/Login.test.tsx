@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { holdTheTurn } from "../lib/test-support.js";
 import { Login } from "./Login.js";
 
 const OVER = "This sign-in is over";
@@ -73,6 +74,33 @@ describe("a sign-in for an app", () => {
     open(silent as () => Promise<Response>);
     expect(await screen.findByLabelText("Password", {}, { timeout: 6_000 })).toBeTruthy();
     expect(heading()).toBe("Sign in");
+  });
+});
+
+describe("a sign-in while another tab has the turn", () => {
+  it("waits, and leaves the page only once Ward has answered", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign, origin: "http://localhost:3000" });
+    const client = vi.fn(answer(200, { subject: "s", username: "alice" }));
+    open(client, "/login");
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a-password" } });
+    const letGo = await holdTheTurn();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // long enough for a request that waits for nothing to have left
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(client).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Signing in…" }).hasAttribute("disabled")).toBe(true);
+
+    await letGo();
+    await vi.waitFor(() => {
+      expect(assign).toHaveBeenCalledExactlyOnceWith("/account");
+    });
+    expect(client).toHaveBeenCalledExactlyOnceWith(
+      "/ward-api/refresh/login",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });
 

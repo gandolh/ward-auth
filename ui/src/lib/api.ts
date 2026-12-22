@@ -121,8 +121,9 @@ export interface LoginResult {
   refreshTokenExpiresAt: string;
 }
 
+// Under /refresh, where the browser shows the refresh cookie: Ward ends that session when it opens the new one.
 export function login(username: string, password: string): Promise<LoginResult> {
-  return postJson<LoginResult>("/login", { username, password });
+  return postJson<LoginResult>("/refresh/login", { username, password });
 }
 
 export interface RefreshResult {

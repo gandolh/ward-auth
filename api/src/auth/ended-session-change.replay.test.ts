@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite
 
 // The steps of .claude/skills/verify-sessions/SignIns.tla on the real routes and a real SQLite file. A sign-in and a
 // password change wait for the password check and for the access token's signature before their transaction. "hold"
-// keeps a request at one of the two while something else happens.
+// keeps a request at one of the two while something else happens. The last tests are Ward's side of SecondSignIn.tla.
 
 type HoldPoint = "the password check" | "the signature";
 
@@ -176,6 +176,20 @@ async function openAccountPage(): Promise<string> {
   return cookieFrom(await signIn(OLD), "ward_session");
 }
 
+/** What a browser sends to an address under /refresh: the refresh cookie an earlier answer set there. */
+function sendFromBrowserOf(
+  answer: LightMyRequestResponse,
+  path: "/refresh" | "/refresh/login" | "/refresh/logout",
+  password?: string,
+): Promise<LightMyRequestResponse> {
+  return app.inject({
+    method: "POST",
+    url: path,
+    headers: { cookie: cookieFrom(answer, "ward_refresh") },
+    ...(password !== undefined && { payload: { username: "alice", password } }),
+  });
+}
+
 function liveTokens(): number {
   return mod.tokens.listLiveTokensForSubject(db, subject).length;
 }
@@ -268,4 +282,38 @@ it("AnEndedSessionOpensNoOther: a session ended by 'Sign out my other devices' c
   expect(myPage.statusCode).toBe(200);
   expect((await signIn(NEW)).statusCode).toBe(401);
   expect((await signIn(OLD)).statusCode).toBe(200);
+});
+
+it("NoOtherSessionOfThisBrowser: two sign-ins and one sign-out in a browser leave no session", async () => {
+  const first = await signIn(OLD);
+  const second = await sendFromBrowserOf(first, "/refresh/login", OLD);
+  expect(second.statusCode).toBe(200);
+  expect(liveTokens()).toBe(1);
+
+  await sendFromBrowserOf(second, "/refresh/logout");
+
+  expect(liveTokens()).toBe(0);
+  expect((await sendFromBrowserOf(first, "/refresh")).statusCode).toBe(401);
+});
+
+it("a wrong password at the second sign-in leaves the first session working", async () => {
+  const first = await signIn(OLD);
+
+  const second = await sendFromBrowserOf(first, "/refresh/login", "not-the-password");
+
+  expect(second.statusCode).toBe(401);
+  expect(second.headers["set-cookie"]).toBeUndefined();
+  expect((await sendFromBrowserOf(first, "/refresh")).statusCode).toBe(200);
+});
+
+it("a sign-in that is refused in its last step ends nothing", async () => {
+  const bob = mod.users.createUser(db, { username: "bob", passwordHash: await mod.password.hashPassword(OLD) }).subject;
+  const bobs = await app.inject({ method: "POST", url: "/login", payload: { username: "bob", password: OLD } });
+  const signingIn = await held("the signature", () => sendFromBrowserOf(bobs, "/refresh/login", OLD));
+
+  await asConsole("POST", "/disable");
+  const answer = await signingIn.finish();
+
+  expect(answer.statusCode).toBe(403);
+  expect(mod.tokens.listLiveTokensForSubject(db, bob)).toHaveLength(1);
 });

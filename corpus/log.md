@@ -992,3 +992,13 @@ cookie or error body changes. The libraries repository's copy is 1.4.0 too. Apps
 After a sign-out that Ward didn't answer, the account page says "You're still signed in here" and the console "The
 console is still open", and the button works again. Both buttons are tested with a 204, a 401, a 502 and no answer. Not
 deployed; it goes with `node cli.ts ward all`.
+
+## [2026-12-23] change | A sign-in takes the place of the session the browser had
+
+Ward's page signs in at `POST /refresh/login`, where the browser sends the refresh cookie. Ward ends the session of that
+cookie in the transaction that opens the new one, so an app opened through the old session is signed out within 30
+seconds. A wrong password ends nothing. The address has the origin check of `/refresh` and `/refresh/logout`; `/login`
+is as it was. A sign-in, a sign-out, a password change and a refresh take turns between the tabs of a browser. The
+`verify-sessions` skill has a fourth model, `SecondSignIn.tla`. Not deployed. The server goes before the page, which
+posts to an address an older server answers with a 404: `node cli.ts ward server`, then `node cli.ts ward deploy`, then
+`node cli.ts ward-docs deploy`.

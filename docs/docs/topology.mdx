@@ -69,7 +69,7 @@ Three cookies, each scoped as narrowly as its readers allow.
 | Cookie | Path | Why that path |
 |---|---|---|
 | access token (`ward_session`) | `/ward-api` | Only Ward's own pages read it (`GET /session`, `/account/*`). Until 2026-10-13 it sat at `/` so every app received it; Ward now expires that old copy whenever it sets or clears the session. |
-| refresh token (`ward_refresh`) | `/ward-api/refresh` | It must reach **nothing** but the endpoints that spend or read it: `/refresh`, `/refresh/logout` and the OIDC login step. A refresh token at `Path=/` would be handed to every app on the origin. |
+| refresh token (`ward_refresh`) | `/ward-api/refresh` | It must reach **nothing** but the endpoints that spend or read it: `/refresh`, `/refresh/login`, `/refresh/logout` and the OIDC login step. A refresh token at `Path=/` would be handed to every app on the origin. |
 | console session | `/ward-api/console` | The console is superuser-only; its credential should not travel with ordinary requests. |
 
 The narrow paths are doing real work. They are also the part of the system most

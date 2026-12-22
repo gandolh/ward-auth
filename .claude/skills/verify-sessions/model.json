@@ -26,19 +26,26 @@
     "SignIns.change-trusts-its-read.cfg": "ANewPasswordIsNotUndone",
     "SignIns.change-forgets-its-session.cfg": "AnEndedSessionOpensNoOther",
     "AppCheck.today.cfg": "holds",
-    "AppCheck.from-the-answer.cfg": "AnAppSeesTheEndInTime"
+    "AppCheck.from-the-answer.cfg": "AnAppSeesTheEndInTime",
+    "SecondSignIn.today.cfg": "holds",
+    "SecondSignIn.one-tab.cfg": "holds",
+    "SecondSignIn.ends-nothing.cfg": "NoOtherSessionOfThisBrowser",
+    "SecondSignIn.overlapping-sign-ins.cfg": "NoOtherSessionOfThisBrowser",
+    "SecondSignIn.overlapping-sign-out.cfg": "NoOtherSessionOfThisBrowser",
+    "SecondSignIn.overlapping-refresh.cfg": "NoOtherSessionOfThisBrowser",
+    "SecondSignIn.overlapping-password-change.cfg": "NoOtherSessionOfThisBrowser"
   },
   "confirmed": {
     "code": {
       "api/src/auth/refresh.ts": "169c7d7e6780447883511354367e88ca38103ed1",
       "api/src/db/refresh-tokens.ts": "3437a73ccb07b28ee16b816ab63701b8e4b8733d",
-      "api/src/features/auth/routes.ts": "c184d9f76219ae63a3f8fd6184b10bdeb3dcbb4f",
+      "api/src/features/auth/routes.ts": "9e1e2032033baf340568f5f8b7f182d06056d3b7",
       "api/src/features/account/routes.ts": "45985b89c78e63c5762f6cba6a17974ae210c5e0",
       "api/src/features/admin/accounts.ts": "88cf3c5cfd53396b168073c117f0c38b3b3576f0",
-      "ui/src/lib/session.ts": "0573248dd393776fe49b648f3cfa1808de6c1580",
+      "ui/src/lib/session.ts": "bf9b1a78c68bc39605ea64b9569535562c93194b",
       "api/src/features/session/status.ts": "91399eabda7f995a46e9692a4907c9f99dbd30cc",
       "shared-library/src/ward/client.ts": "beea4280ed782afdc1431b698cde723bb5e1fe02"
     },
-    "model": "c9bab80a7bef24b5fe5b75fa8418b66cd9b57bcc3b43fef7c7b988e30f7e1c82"
+    "model": "13748b88fe8950d9bc4a0f3a0d21836f0c1f0a8ccb91471ecaadadaafc3f3d9d"
   }
 }

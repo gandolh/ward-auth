@@ -43,7 +43,8 @@ pages send them. No app receives either.
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/login` | Identifier + password. Sets the access and refresh cookies. |
+| `POST` | `/refresh/login` | Identifier + password, as Ward's sign-in page sends them. Sets the access and refresh cookies, and ends the session of every refresh cookie the request carried. |
+| `POST` | `/login` | The same, for a caller with no refresh cookie: a browser doesn't send that cookie to this path, so no session ends. |
 | `POST` | `/refresh` | Spends the refresh cookie, rotates the family, reissues both. |
 | `POST` | `/logout` | Revokes the family. Rows are marked, not deleted. |
 | `POST` | `/refresh/logout` | The same, for a caller that holds only the refresh cookie. |
@@ -52,10 +53,16 @@ pages send them. No app receives either.
 | `POST` | `/account/password` | Change own password. |
 | `POST` | `/account/sessions/revoke-others` | Sign out every other session, keeping this one. |
 
-`POST /login` collapses every failure into one answer, and unknown identifiers
+A sign-in collapses every failure into one answer, and unknown identifiers
 still spend a dummy hash so timing does not leak account existence. The lockout
 is deliberately **not** keyed on `request.ip` — see
-[decisions-implementation](/wiki/decisions-implementation/).
+[decisions-implementation](/wiki/decisions-implementation/). Both addresses
+count into it.
+
+`/refresh`, `/refresh/login` and `/refresh/logout` answer
+`403 {"error":"cross_site"}` to a request that a browser sends from any origin
+but Ward's own, because each of them can end the session of the cookie it is
+sent.
 
 ## Service — the client assertion
 

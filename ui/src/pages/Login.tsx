@@ -5,7 +5,7 @@ import { Field } from "../components/Field.js";
 import { Notice } from "../components/Notice.js";
 import { Threshold } from "../components/Threshold.js";
 import { button, doorCard, footLink, form, note } from "../components/looks.js";
-import { WardApiError, login, type WardErrorCode } from "../lib/api.js";
+import { WardApiError, type WardErrorCode } from "../lib/api.js";
 import { resolveNext } from "../lib/next.js";
 import {
   interactionAbortUrl,
@@ -14,6 +14,7 @@ import {
   oidcInteraction,
   useInteractionClient,
 } from "../lib/oidc.js";
+import { signIn } from "../lib/session.js";
 import { deadlineIn, useCountdown } from "../lib/use-countdown.js";
 import { formatWait } from "../lib/wait.js";
 
@@ -103,7 +104,7 @@ export function Login(): React.JSX.Element {
     setSubmitting(true);
     setFailure(undefined);
     try {
-      await login(username.trim(), password);
+      await signIn(username.trim(), password);
 
       window.location.assign(interaction === undefined ? destination.path : interactionResumeUrl(interaction));
     } catch (error) {

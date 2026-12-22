@@ -1,15 +1,16 @@
 ---
 name: verify-sessions
-description: Model-checks a Ward session's refresh tokens and the sign-ins and password changes that open one, so that a session that ended stays ended, a new password stays the password, and a tab that is still signed in says so. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, POST /login, POST /account/password, the console's disable or password change, the library's checkSession, or the account page's readSession, and when check-models.mjs says verify-sessions failed.
+description: Model-checks a Ward session's refresh tokens and the sign-ins and password changes that open one, so that a session that ended stays ended, a new password stays the password, a tab that is still signed in says so, and a sign-in leaves one session in its browser. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, POST /login, POST /refresh/login, POST /refresh/logout, POST /account/password, the console's disable or password change, the library's checkSession, or the page's readSession, signIn, signOut or changePassword, and when check-models.mjs says verify-sessions failed.
 ---
 
 # Verify the refresh tokens of a session
 
-Three small TLA+ models of the code, checked by TLC in every order the steps can happen, and a replay of their paths on
+Four small TLA+ models of the code, checked by TLC in every order the steps can happen, and a replay of their paths on
 the real code. A session is a row of refresh tokens, each used once and replaced by the next. `Sessions.tla` follows
 the tokens of open sessions. `SignIns.tla` follows a sign-in and a password change, which wait for the password check
 while something else happens to the account. `AppCheck.tla` follows an app that asks Ward about a session and keeps the
-answer.
+answer. `SecondSignIn.tla` follows the refresh cookie of one browser through two tabs that sign in, sign out, refresh
+and change the password.
 
 | Rule in `Sessions.tla` | The harm when it breaks |
 |---|---|
@@ -30,6 +31,10 @@ answer.
 | Rule in `AppCheck.tla` | The harm when it breaks |
 |---|---|
 | `AnAppSeesTheEndInTime`: an app lets nobody in more than 30 seconds after the session ended | You sign out everywhere, and an app stays open for longer than we say |
+
+| Rule in `SecondSignIn.tla` | The harm when it breaks |
+|---|---|
+| `NoOtherSessionOfThisBrowser`: once every answer is there, the only live session of a browser is the one its cookie names | You sign out, and an app stays signed in with nothing in this browser to end it |
 
 ## What it found
 
@@ -68,6 +73,16 @@ part of that out, and each breaks one rule:
 `AppCheck.today.cfg` holds: `checkSession` keeps an answer for 30 seconds from the moment before it asks.
 `AppCheck.from-the-answer.cfg` counts from the answer, which may take five seconds to arrive, and breaks the rule.
 
+`SecondSignIn.today.cfg` holds: a sign-in ends the session of the cookie it was shown (`SignInEnds = TRUE`), and the
+four requests that write the cookie take turns (`InTurn = TRUE`, `inTurn` in `ui/src/lib/session.ts`). The rule needs
+both, and the other configs show why:
+
+- `SecondSignIn.ends-nothing.cfg`: a sign-in that ends nothing breaks it with one tab and two sign-ins.
+- `SecondSignIn.one-tab.cfg` holds without the turns, for a browser with one tab.
+- `SecondSignIn.overlapping-sign-ins.cfg`, `-sign-out.cfg`, `-refresh.cfg` and `-password-change.cfg`: without the turns,
+  one request of a second tab is enough to break it. It leaves with a cookie that the sign-in's answer replaces, so one
+  of the two sessions stays without a cookie.
+
 ## Run it
 
 ```sh
@@ -101,5 +116,10 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - `SignIns.tla` has two sign-ins, two password changes and three things an admin does. Its sessions have no tokens, and
   a password change moves the browser to a new session. "Sign out my other devices" is `AdminEndsAll`.
 - `AppCheck.tla` counts time in steps of 2.5 seconds, with one session and one call at a time.
+- `SecondSignIn.tla` has six requests from two tabs, all inside the ten seconds. A refused sign-in writes nothing and
+  isn't in it. A request that runs into its time limit isn't either: the browser drops its answer, so a session it opened
+  was never used.
 - Left out of `SignIns.tla`: an account that is deleted, and one whose username changes.
-- Also left out: a browser without Web Locks, or one that refuses the lock. Its tabs read out of turn, so both broken rules can happen to them.
+- Also left out: a browser without Web Locks, one that refuses the lock, and one that takes it away from a page it
+  suspends. Requests can overlap there, so `ATabThatLostStaysSignedIn`, `NoTabEndsTheSessionInTheTenSeconds` and
+  `NoOtherSessionOfThisBrowser` can break.

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { changeOwnPassword, revokeOtherSessions } from "./api.js";
-import { readSession, withSession } from "./session.js";
+import { readSession, signIn, withSession } from "./session.js";
+import { holdTheTurn } from "./test-support.js";
 
 /** Ward as the page sees it, with the access cookie already run out. */
 function ward(options: { refresh?: "ok" | "refused"; sessionDown?: boolean; anotherTabRenewed?: boolean } = {}) {
@@ -30,6 +31,7 @@ function ward(options: { refresh?: "ok" | "refused"; sessionDown?: boolean; anot
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("withSession", () => {
@@ -82,26 +84,9 @@ describe("readSession", () => {
     { timeout: 8_000 },
     async (_, options, shown) => {
       const server = ward(options);
-      let release = () => {};
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      let granted = () => {};
-      const holding = new Promise<void>((resolve) => {
-        granted = resolve;
-      });
-      const otherTab = navigator.locks.request("ward-session", () => {
-        granted();
-        return held;
-      });
-      await holding;
-      try {
-        await expect(readSession()).resolves.toMatchObject(shown);
-        expect(server.count("/refresh")).toBe(0);
-      } finally {
-        release();
-        await otherTab;
-      }
+      await holdTheTurn();
+      await expect(readSession()).resolves.toMatchObject(shown);
+      expect(server.count("/refresh")).toBe(0);
     },
   );
 
@@ -117,5 +102,83 @@ describe("readSession", () => {
     ward();
     vi.stubGlobal("navigator", {});
     await expect(readSession()).resolves.toMatchObject({ status: "signed-in", username: "alice" });
+  });
+});
+
+describe("signIn, one of the requests that write the cookie", () => {
+  const OPENED = { subject: "s", username: "alice" };
+
+  /** A Ward whose answer waits until the test gives it. */
+  function slowWard() {
+    const sent: string[] = [];
+    let answer = (_status: number, _body: object): void => {};
+    vi.stubGlobal("fetch", (url: string) => {
+      sent.push(url.replace("/ward-api", ""));
+      return new Promise<Response>((resolve) => {
+        answer = (status, body) => {
+          resolve(new Response(JSON.stringify(body), { status }));
+        };
+      });
+    });
+    return {
+      sent,
+      answers: async (status: number, body: object) => {
+        await vi.waitFor(() => {
+          expect(sent).toHaveLength(1);
+        });
+        answer(status, body);
+      },
+    };
+  }
+
+  const refusal = new DOMException("Access to the Locks API is denied", "SecurityError");
+  it.each([
+    ["has no Web Locks", {}],
+    ["refuses the lock", { locks: { request: () => Promise.reject(refusal) } }],
+  ])("is sent without waiting in a browser that %s", async (_, browser) => {
+    const ward = slowWard();
+    await holdTheTurn();
+    vi.stubGlobal("navigator", browser);
+    const signingIn = signIn("alice", "a-password");
+    await ward.answers(200, OPENED);
+    await expect(signingIn).resolves.toEqual(OPENED);
+    expect(ward.sent).toEqual(["/refresh/login"]);
+  });
+
+  it("sends a refused password once", async () => {
+    const ward = slowWard();
+    const signingIn = signIn("alice", "not-the-password");
+    await ward.answers(401, { error: "invalid_credentials" });
+    await expect(signingIn).rejects.toMatchObject({ code: "invalid_credentials" });
+    expect(ward.sent).toHaveLength(1);
+  });
+
+  it("still gets its answer when the browser takes the lock away in the middle", async () => {
+    const ward = slowWard();
+    const signingIn = signIn("alice", "a-password");
+    await vi.waitFor(() => {
+      expect(ward.sent).toHaveLength(1);
+    });
+    await navigator.locks.request("ward-session", { steal: true }, () => {});
+    await ward.answers(200, OPENED);
+    await expect(signingIn).resolves.toEqual(OPENED);
+    expect(ward.sent).toHaveLength(1);
+  });
+
+  it("keeps the next request waiting only until a request that gets no answer runs into its limit", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms / 100));
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", (url: string, { signal }: RequestInit) => {
+      sent.push(url.replace("/ward-api", ""));
+      return new Promise<Response>((_, reject) => {
+        signal!.addEventListener("abort", () => {
+          reject(signal!.reason as Error);
+        });
+      });
+    });
+    const outcomes = await Promise.allSettled([signIn("alice", "a-password"), signIn("alice", "a-password")]);
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(["rejected", "rejected"]);
+    expect(sent).toHaveLength(2);
   });
 });

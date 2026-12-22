@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { holdTheTurn } from "../lib/test-support.js";
 import { Account } from "./Account.js";
 
 let access = true;
@@ -76,6 +77,9 @@ function changePassword(current: string): void {
 }
 
 const sent = (path: string) => calls.filter((call) => call === path).length;
+
+/** Long enough for a request that waits for nothing to have left. */
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe("the account page, left open until the access cookie ran out", () => {
   it("changes the password", async () => {
@@ -152,6 +156,47 @@ describe("a sign-out", () => {
     press("Sign out");
     await goesToTheSignInPage(replace);
     expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it("waits for another tab's turn, and says signed out only once it is", async () => {
+    await open();
+    const replace = leave();
+    const letGo = await holdTheTurn();
+    press("Sign out");
+    await aMoment();
+    expect(sent("/refresh/logout")).toBe(0);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("You're signed out")).toBeNull();
+    expect(screen.getByText("Signing out…", { selector: "button" }).hasAttribute("disabled")).toBe(true);
+
+    await letGo();
+    await goesToTheSignInPage(replace);
+    expect(sent("/refresh/logout")).toBe(1);
+  });
+});
+
+describe("a password change while another tab has the turn", () => {
+  it("waits, and says the password changed only once it is", async () => {
+    await open();
+    const letGo = await holdTheTurn();
+    changePassword("right-password");
+    await aMoment();
+    expect(sent("/account/password")).toBe(0);
+    expect(screen.queryByText(/^Password changed\./)).toBeNull();
+
+    await letGo();
+    expect(await screen.findByText(/^Password changed\./)).toBeTruthy();
+    expect(sent("/account/password")).toBe(1);
+  });
+
+  it("renews a session that ran out while it waited, and doesn't wait for its own turn", async () => {
+    await open();
+    const letGo = await holdTheTurn();
+    changePassword("right-password");
+    access = false;
+    await letGo();
+    expect(await screen.findByText(/^Password changed\./)).toBeTruthy();
+    expect(sent("/refresh")).toBe(1);
   });
 });
 

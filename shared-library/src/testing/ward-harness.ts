@@ -347,7 +347,7 @@ export class Browser {
     return response;
   }
 
-  /** `POST /ward-api/login`, as Ward's login page sends it. */
+  /** `POST /ward-api/login`, for a browser with no Ward session. Ward's login page posts to `/refresh/login`. */
   async signInAtWard(username: string, password = WARD_PASSWORD): Promise<void> {
     const response = await this.request("POST", `${WARD_ORIGIN}${WARD_PREFIX}/login`, {
       json: { username, password },

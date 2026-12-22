@@ -63,8 +63,9 @@ the other.
 
 ## The five request shapes
 
-1. **A browser signing in.** `POST /login` → password check → session row → two
-   cookies, both under `/ward-api`. See [Sessions and tokens](/sessions/).
+1. **A browser signing in.** `POST /refresh/login` → password check → session
+   row → two cookies, both under `/ward-api`. See
+   [Sessions and tokens](/sessions/).
 2. **An app signing someone in.** The OpenID Connect code flow under
    `/oidc/*`, whose login step (`/refresh/oidc/:uid`) reads Ward's refresh
    cookie, and the app's token request authenticated by a client assertion.

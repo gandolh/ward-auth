@@ -6,21 +6,13 @@ import { Notice } from "../components/Notice.js";
 import { Threshold } from "../components/Threshold.js";
 import { ThemeSwitch } from "../components/ThemeSwitch.js";
 import { actions, button, card, cardTitle, form, hint, note } from "../components/looks.js";
-import {
-  WardApiError,
-  changeOwnPassword,
-  getAccount,
-  logout,
-  revokeOtherSessions,
-  type AccountResult,
-  type WardErrorCode,
-} from "../lib/api.js";
+import { WardApiError, getAccount, revokeOtherSessions, type AccountResult, type WardErrorCode } from "../lib/api.js";
 import { DEFAULT_NEXT, loginRouteFor, loginUrlFor } from "../lib/next.js";
 import { useOpenApps } from "../lib/open-apps.js";
 import { CAN_CHANGE_OWN_PASSWORD, CAN_READ_OWN_EMAIL, CAN_REVOKE_OTHER_SESSIONS } from "../lib/self-service.js";
 import { deadlineIn, useCountdown } from "../lib/use-countdown.js";
 import { formatWait } from "../lib/wait.js";
-import { readSession, withSession, type Session } from "../lib/session.js";
+import { changePassword, readSession, signOut, withSession, type Session } from "../lib/session.js";
 
 const passLabel = "mb-1 block text-xs text-ward-text-faint";
 
@@ -50,7 +42,7 @@ export function Account(): React.JSX.Element {
 
   useEffect(load, [load]);
 
-  const signOut = useCallback(() => {
+  const showSignedOut = useCallback(() => {
     setSession({ status: "signed-out" });
   }, []);
 
@@ -90,7 +82,7 @@ export function Account(): React.JSX.Element {
     );
   }
 
-  return <SignedIn session={session} onSignedOut={signOut} />;
+  return <SignedIn session={session} onSignedOut={showSignedOut} />;
 }
 
 type OwnAccount =
@@ -271,7 +263,7 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
     setBusy(true);
     setFailure(undefined);
     try {
-      await withSession(() => changeOwnPassword(current, next));
+      await changePassword(current, next);
       setDone(true);
       setCurrent("");
       setNext("");
@@ -483,7 +475,7 @@ function SignOut({ username }: { username: string }): React.JSX.Element {
     setBusy(true);
     setFailed(false);
     try {
-      await logout();
+      await signOut();
     } catch (error) {
       if (!(error instanceof WardApiError && error.status === 401)) {
         setFailed(true);

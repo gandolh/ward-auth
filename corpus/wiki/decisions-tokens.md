@@ -1,6 +1,6 @@
 ---
 summary: The locked calls about sessions and tokens — the short-lived signed access token, the opaque rotating refresh token, introspection-with-cache as the revocation mechanism, why there is no JWT denylist, EdDSA signing held by Ward alone, the two lifetimes that define the logout delay, and the calls settled once these were built: the absolute family lifetime, logout revoking rather than deleting, and the sid claim that makes revocation per-session. Since 2026-10-13 apps no longer read the access token or introspect; the 30 seconds lives on in POST /session-status.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Decisions — tokens and sessions
@@ -25,8 +25,12 @@ _2026-09-01, grilled Q6/Q10_ — Three parts, and each one exists for a reason:
 - **Revocation** — a session row marked inactive, not a list of dead tokens.
 - **Checked in every order** (2026-12-22) by [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md): a refresh
   under way brings no ended session back, and a session has one usable token at most. The tabs of one browser take
-  turns in the page's refresh (a Web Lock), so two that come back together don't refresh with one token. A tab that
-  waited five seconds for its turn asks `GET /session` only and spends no token.
+  turns (a Web Lock) with the requests that write the refresh cookie: a refresh, a sign-in, a sign-out and a password
+  change. A page that waited five seconds to read its session asks `GET /session` only and spends no token.
+- **A sign-in takes the place of the browser's session** (2026-12-23), also when it is the same person. Ward's page posts
+  to `/refresh/login`, where the browser sends the refresh cookie, and Ward ends that family in the transaction that
+  opens the new one. **Rejected: a sign-out before the sign-in, from the page.** A mistyped password would end a good
+  session, and a lost connection could split the two calls.
 
 **Rejected: a denylist table of revoked JWTs**, which was the original ask. A
 JWT's entire value is verifying locally with no lookup; a denylist consulted per
@@ -162,13 +166,11 @@ _2026-09-04, after introspection was built_ — The access token carries the **r
 id** as `sid`, and introspection asks whether *that family* is live rather than
 whether the account holds any live family at all.
 
-Building introspection found the gap and documented it instead of overclaiming: `jti` is a
-fresh UUID that is **never persisted**, and no other claim named the family, so
-a revoked family could not be linked to a still-valid access token. The
-strongest sound statement available then was *an account with no live refresh
-token has no live session* — which catches logout on a single-session account,
-reuse sweeps, admin revoke-all, lapsed families, disabled and deleted accounts,
-and misses exactly one case: **one family revoked while another stays live.**
+Building introspection found the gap and documented it instead of overclaiming: `jti` is a fresh UUID that is **never
+persisted**, and no other claim named the family, so a revoked family could not be linked to a still-valid access token.
+The strongest sound statement available then was *an account with no live refresh token has no live session* — which
+catches logout on a single-session account, reuse sweeps, admin revoke-all, lapsed families, disabled and deleted
+accounts, and misses exactly one case: **one family revoked while another stays live.**
 
 That case is the whole reason the self-service UI exists.
 [decisions.md](./decisions.md) justifies it on one feature — *"sign out my other
@@ -190,12 +192,10 @@ then has to decide what an absent `sid` means — where the only safe answer is
 "not live", which turns a forgotten argument into an outage instead of a
 compile error. Nothing is deployed, so requiring it costs nothing.
 
-**Rejected: an `iat`-ordering heuristic** — refusing any token issued later than
-the newest live refresh row. It was considered and declined while building
-introspection, and the reasoning is worth keeping: it catches roughly half the
-two-family orderings, it rests on an invariant held in another file, and its failure mode is
-**spuriously signing a legitimate person out of six apps**. Half a fix presented
-as a whole one, at the cost of a possible owner lockout.
+**Rejected: an `iat`-ordering heuristic** — refusing any token issued later than the newest live refresh row. It was
+considered and declined while building introspection, and the reasoning is worth keeping: it catches roughly half the
+two-family orderings, it rests on an invariant held in another file, and its failure mode is **spuriously signing a
+legitimate person out of six apps**. Half a fix presented as a whole one, at the cost of a possible owner lockout.
 
 `hasLiveFamily` also requires the family's row to **belong to the subject**.
 That pairing cannot be forged through `/introspect`, which reads `sub` and `sid`

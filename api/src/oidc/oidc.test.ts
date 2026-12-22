@@ -139,14 +139,7 @@ class Browser {
     if (target.origin !== ORIGIN) throw new Error(`the browser only talks to Ward here: ${url}`);
     if (!target.pathname.startsWith(`${STRIPPED}/`)) throw new Error(`an API URL: ${url}`);
 
-    const sent = (cookies: (StoredCookie & { name: string })[]) =>
-      cookies.filter((stored) => pathMatches(target.pathname, stored.path)).map((c) => `${c.name}=${c.value}`);
-    const cookie = [
-      ...sent(this.secondCopies.filter((copy) => copy.first)),
-      ...sent([...this.jar.entries()].map(([name, stored]) => ({ name, ...stored }))),
-      ...sent(this.secondCopies.filter((copy) => !copy.first)),
-    ].join("; ");
-
+    const cookie = this.cookiesFor(target.pathname);
     const response = await app.inject({
       method,
       url: `${target.pathname.slice(STRIPPED.length)}${target.search}`,
@@ -161,11 +154,12 @@ class Browser {
     return response;
   }
 
+  /** As Ward's sign-in page does. */
   async signIn(username: string, password = PASSWORD): Promise<LightMyRequestResponse> {
     const response = await app.inject({
       method: "POST",
-      url: "/login",
-      headers: { "x-forwarded-for": "203.0.113.9" },
+      url: "/refresh/login",
+      headers: { cookie: this.cookiesFor(`${STRIPPED}/refresh/login`), "x-forwarded-for": "203.0.113.9" },
       payload: { username, password },
     });
     this.store(response);
@@ -182,6 +176,16 @@ class Browser {
 
   sendSecondCopy(name: string, value: string, path: string, first: boolean): void {
     this.secondCopies.push({ name, value, path, first });
+  }
+
+  private cookiesFor(pathname: string): string {
+    const sent = (cookies: (StoredCookie & { name: string })[]) =>
+      cookies.filter((stored) => pathMatches(pathname, stored.path)).map((c) => `${c.name}=${c.value}`);
+    return [
+      ...sent(this.secondCopies.filter((copy) => copy.first)),
+      ...sent([...this.jar.entries()].map(([name, stored]) => ({ name, ...stored }))),
+      ...sent(this.secondCopies.filter((copy) => !copy.first)),
+    ].join("; ");
   }
 
   private store(response: LightMyRequestResponse): void {
@@ -870,6 +874,26 @@ describe("a browser sending two ward_refresh values", () => {
     expect(location(await browser.request("GET", interaction))).toBe(
       `${UI}/login?oidc=${interaction.split("/").pop()}&choose=1`,
     );
+  });
+});
+
+describe("a second sign-in, after an app was opened through the first one", () => {
+  it("ends the session the app asks about, from this browser and from no other", async () => {
+    const subject = await newUser("kim");
+    await newUser("leo");
+    const browser = new Browser();
+    const started = startSignIn();
+    const { landed } = await runFlow(browser, started, "kim");
+    const idToken = (await exchange(landed.searchParams.get("code")!, started.verifier)).json<{
+      id_token: string;
+    }>().id_token;
+    const family = String(decodeJwt(idToken)["ward_sid"]);
+
+    expect((await new Browser().signIn("kim")).statusCode).toBe(200);
+    expect(mod.resolve.hasLiveFamily(db, family, subject)).toBe(true);
+
+    expect((await browser.signIn("leo")).statusCode).toBe(200);
+    expect(mod.resolve.hasLiveFamily(db, family, subject)).toBe(false);
   });
 });
 

@@ -61,7 +61,7 @@
     { "id": "login-step", "from": "user", "to": "ward_api", "y": 260, "label": "authorize → login step /refresh/oidc/:uid", "variant": "default" },
     { "id": "to-login", "from": "ward_api", "to": "user", "y": 298, "label": "no live Ward session → /login?oidc=", "variant": "return" },
     { "id": "load-login", "from": "user", "to": "ward_ui", "y": 336, "label": "Continue to Atrium", "variant": "default" },
-    { "id": "post-login", "from": "ward_ui", "to": "ward_api", "y": 374, "label": "POST /login — identifier + password", "variant": "emphasis" },
+    { "id": "post-login", "from": "ward_ui", "to": "ward_api", "y": 374, "label": "POST /refresh/login — password", "variant": "emphasis" },
     { "id": "verify", "from": "ward_api", "to": "ward_db", "y": 412, "label": "scrypt verify · write refresh family", "variant": "security" },
     { "id": "cookies", "from": "ward_api", "to": "ward_ui", "y": 450, "label": "Set-Cookie under /ward-api: access · refresh", "variant": "return" },
     { "id": "code", "from": "ward_api", "to": "user", "y": 488, "label": "login step done → app callback ?code=", "variant": "return" },

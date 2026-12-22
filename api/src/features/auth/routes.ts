@@ -72,7 +72,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
 
   const database = async (): Promise<Database.Database> => options.db ?? (await getDb());
 
-  app.post("/login", { schema: { response: loginSchema } }, async (request, reply) => {
+  const login = async (request: FastifyRequest, reply: FastifyReply) => {
     const address = lockoutKey(request, trustedProxies);
 
     const gate = reserveAttempt({ surface: "login", address });
@@ -120,13 +120,16 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
 
       const familyId = newFamilyId();
       const access = await mintAccessToken(user.subject, familyId);
+      const shown = new Set(readCookies(request.headers.cookie, REFRESH_COOKIE_NAME));
 
       // The password check and the signature take time, so the account is read again in the step that opens the session.
+      // The new session takes the place of the ones whose cookies came with the request, whoever they belong to.
       const issued = db.transaction((): IssuedRefreshToken | "invalid_credentials" | "account_disabled" => {
         const current = findUserBySubject(db, user.subject);
         if (current?.password_hash !== user.password_hash) return "invalid_credentials";
         if (current.disabled_at !== null) return "account_disabled";
 
+        for (const token of shown) endSession(db, token);
         const opened = issueRefreshToken(db, user.subject, { familyId });
         recordAudit(db, {
           actorKind: "account",
@@ -161,6 +164,15 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
     } finally {
       attempt.release();
     }
+  };
+  app.post("/login", { schema: { response: loginSchema } }, login);
+  // The refresh cookie's path is /ward-api/refresh, so a browser shows it here and not to /login. A request that can end
+  // the session of a cookie comes from Ward's own page only, as for /refresh and /refresh/logout.
+  app.post("/refresh/login", { schema: { response: loginSchema } }, async (request, reply) => {
+    if (!sameOrigin(request, WARD_PUBLIC_ORIGIN)) {
+      return crossSite(reply);
+    }
+    return login(request, reply);
   });
 
   app.post("/refresh", { schema: { response: refreshSchema } }, async (request, reply) => {

@@ -179,7 +179,9 @@ export async function stubWard(page: Page, stub: Stub = {}): Promise<void> {
       if (token === "expired") return json(route, 400, { error: "expired_token" });
       return json(route, 400, { error: "invalid_request" });
     }
-    if (method === "POST" && path === "/login") return json(route, 401, { error: "invalid_credentials" });
+    if (method === "POST" && path === "/refresh/login") {
+      return json(route, 401, { error: "invalid_credentials" });
+    }
 
     if (path.startsWith("/console/")) {
       if (stub.console !== true) return json(route, 401, { error: "unauthorized" });

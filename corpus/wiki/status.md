@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.3.0 (2026-12-21) and which version each app vendors; the owner's next steps and known gaps.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Status — 2026-11-13
@@ -84,7 +84,8 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 - **A checked model of the refresh tokens** (2026-12-22). [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md)
   tries every order of a refresh, a sign-out, a sign-in, a password change and the console's endings;
   `check:conventions` fails when that code changes under it (house-style 1.11.0). It found two faults
-  in the account page, fixed the same day (not deployed): the tabs of one browser now take turns when they refresh. The page's
+  in the account page, fixed the same day (not deployed): the tabs of one browser take turns when they refresh, and since 2026-12-23
+  also when they sign in, sign out or change the password. A sign-in takes the place of the session the browser had. The page's
   two buttons also keep working after 15 minutes: a refused call renews the session and goes again. Back from an app now lands on "This sign-in is over" instead of a
   dead button (not deployed). A failed sign-in with Ward now says why in Ward's log (not deployed). The console says when a list did not load instead of showing it as empty (not
   deployed). The main flows are drawn
@@ -104,13 +105,12 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 ## Next (owner)
 
 - **Unslop pass** (brief 11, built 2026-12-11, not deployed): the UI text and server pages lost their em dashes and
-  loose phrasing ([ai-tells.md](ai-tells.md)); it ships with `node cli.ts ward all`. The error bodies are unchanged.
-- **Deploy Ward** (`node cli.ts ward all` in `vps-deploy`): ships the console
-  work and the docs site; `node cli.ts ward deploy` ships the house-style
-  commits and the redesign (then look at the sign-in and account pages on a
-  phone); `node cli.ts ward server` ships the server's new structure. After
-  that one, check that the container turns healthy, that `docker stop` ends at
-  once, and that one sign-in through Ward from another app works.
+  loose phrasing ([ai-tells.md](ai-tells.md)); it ships with the deploy below. The error bodies are unchanged.
+- **Deploy Ward**, in `vps-deploy`, the server before the page: since 2026-12-23 the page signs in at an address an older
+  server doesn't have. `node cli.ts ward server` ships the server's new structure: check that the container turns healthy
+  and that `docker stop` ends at once. `node cli.ts ward deploy` ships the console work, the house-style commits and the
+  redesign: look at the sign-in and account pages on a phone, and sign in through Ward from another app. Then
+  `node cli.ts ward-docs deploy` for the docs site.
 - **Have git blame skip the reformat:**
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - **Re-vendor ward-auth** in the apps that want 0.4.0 to 0.7.0; the comment-only

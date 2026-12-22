@@ -685,6 +685,7 @@ describe("POST /logout", () => {
     const loggedIn = await login({ username: "alice", password: PASSWORD }, "203.0.113.114");
     expect(browserCookies(loggedIn.headers, "/ward-api/logout")).not.toContain("ward_refresh=");
     expect(browserCookies(loggedIn.headers, "/ward-api/refresh/logout")).toContain("ward_refresh=");
+    expect(browserCookies(loggedIn.headers, "/ward-api/refresh/login")).toContain("ward_refresh=");
   });
 
   it("ends the session from the cookies a browser sends to /ward-api/refresh/logout", async () => {
@@ -784,6 +785,26 @@ describe("a request carrying more than one ward_refresh value", () => {
 
       expect(liveRows(subject, familyOf(alice)), `bob first: ${bobFirst}`).toEqual([]);
       expect(liveRows(other, familyOf(bob)), `bob first: ${bobFirst}`).toEqual([]);
+    }
+  });
+
+  it("signing in ends the family of every value as a sign-out does, whichever comes first", async () => {
+    for (const bobFirst of [true, false]) {
+      const { alice, bob } = await twoSessions("203.0.113.134");
+      const response = await app.inject({
+        method: "POST",
+        url: "/refresh/login",
+        headers: { cookie: refreshCookies(bobFirst ? [bob, alice] : [alice, bob]) },
+        payload: { username: "alice", password: PASSWORD },
+      });
+
+      expect(response.statusCode).toBe(200);
+      for (const token of [alice, bob]) {
+        const row = mod.refreshTokens.findRefreshToken(db, mod.refreshTokens.hashRefreshToken(token));
+        expect(row?.revoked_reason, `bob first: ${bobFirst}`).toBe("logout");
+      }
+      const opened = setCookies(response.headers).get("ward_refresh")!.value;
+      expect(liveRows(subject, familyOf(opened)), `bob first: ${bobFirst}`).toHaveLength(1);
     }
   });
 
@@ -1082,6 +1103,29 @@ describe("cross-site requests cannot touch the session cookies", () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it("refuses a sign-in at /refresh/login from another origin, ends nothing and counts no attempt", async () => {
+    const loggedIn = await login({ username: "alice", password: PASSWORD }, "203.0.113.142");
+    const token = setCookies(loggedIn.headers).get("ward_refresh")!.value;
+    const signIn = (headers: Record<string, string>) =>
+      app.inject({
+        method: "POST",
+        url: "/refresh/login",
+        headers: { cookie: `ward_refresh=${token}`, "x-forwarded-for": "203.0.113.142", ...headers },
+        payload: { username: "alice", password: PASSWORD },
+      });
+
+    for (let n = 0; n < 20; n++) {
+      const response = await signIn({ "sec-fetch-site": "same-site", origin: "https://app.example" });
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toEqual({ error: "cross_site" });
+      expect(response.headers["set-cookie"]).toBeUndefined();
+    }
+
+    const row = mod.refreshTokens.findRefreshToken(db, mod.refreshTokens.hashRefreshToken(token));
+    expect(row?.revoked_at).toBeNull();
+    expect((await signIn({ "sec-fetch-site": "same-origin", origin: ORIGIN })).statusCode).toBe(200);
+  });
+
   it("refuses on Sec-Fetch-Site alone, and on a mismatched Origin alone", async () => {
     for (const headers of [
       { "sec-fetch-site": "cross-site" },
@@ -1156,7 +1200,7 @@ describe("the exported surface other modules consume", () => {
     await bare.register(mod.auth.authRoutes);
     await bare.ready();
 
-    for (const url of ["/login", "/refresh", "/logout"]) {
+    for (const url of ["/login", "/refresh/login", "/refresh", "/logout"]) {
       expect(bare.hasRoute({ method: "POST", url })).toBe(true);
       expect(bare.hasRoute({ method: "GET", url })).toBe(false);
     }

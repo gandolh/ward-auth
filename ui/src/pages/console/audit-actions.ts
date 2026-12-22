@@ -140,12 +140,50 @@ const ACTIONS: Record<string, Omit<AuditActionPresentation, "isAlarm">> = {
     explanation:
       "This is the only action in Ward that makes an app reachable by a stranger, or stops it being so. Read the detail.",
   },
+  "app.oidc_client": {
+    severity: "authority",
+    label: "App sign-in settings changed",
+    explanation:
+      "The addresses this app's sign-ins may return to, or its public key, were changed from the console. If you didn't do it, check them.",
+  },
+
+  "user.register": {
+    severity: "authority",
+    label: "Account registered",
+    explanation:
+      "Someone made their own account through an app open to registration, and got that app's baseline role.",
+  },
+  "user.email_verified": { severity: "benign", label: "Email confirmed", explanation: "" },
+  "user.verification_mail_failed": {
+    severity: "notice",
+    label: "Confirmation mail failed",
+    explanation: "The account exists and works. Its address is not confirmed.",
+  },
+
+  "oidc.authorize": { severity: "benign", label: "Signed in to an app", explanation: "" },
+  "oidc.denied": {
+    severity: "notice",
+    label: "App sign-in refused",
+    explanation: "The account is disabled, has no grant for the app, or the person cancelled. The detail says which.",
+  },
+
+  "notify.sent": { severity: "benign", label: "Mail sent for an app", explanation: "" },
+  "notify.refused": {
+    severity: "benign",
+    label: "Mail for an app refused",
+    explanation: "The app asked Ward to write to someone it may not write to, or asked too often. The detail says why.",
+  },
+  "notify.failed": {
+    severity: "notice",
+    label: "Mail for an app failed",
+    explanation: "The mail server didn't take it.",
+  },
 };
 
 export function presentAuditAction(action: string): AuditActionPresentation {
   const known = ACTIONS[action];
   if (known === undefined) {
-    return { severity: "benign", label: action, explanation: "", isAlarm: false };
+    return { severity: "notice", label: action, explanation: "", isAlarm: false };
   }
   return { ...known, isAlarm: action === "session.reuse_detected" };
 }
@@ -178,9 +216,14 @@ export const AUDIT_ACTION_GROUPS: { group: string; actions: string[] }[] = [
       "user.password_rotate",
       "user.password_change",
       "user.password_change_failed",
+      "user.register",
+      "user.email_verified",
+      "user.verification_mail_failed",
     ],
   },
-  { group: "Apps", actions: ["app.create", "app.update", "app.registration", "app.delete"] },
+  { group: "Apps", actions: ["app.create", "app.update", "app.registration", "app.oidc_client", "app.delete"] },
+  { group: "App sign-ins", actions: ["oidc.authorize", "oidc.denied"] },
+  { group: "Mail", actions: ["notify.sent", "notify.refused", "notify.failed"] },
 ];
 
 export function parseGrantTarget(targetId: string): { subject: string; appSlug: string; role: string } | undefined {

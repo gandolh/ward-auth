@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { AUDIT_ACTION_GROUPS, parseGrantTarget, presentAuditAction } from "./audit-actions.js";
@@ -68,7 +69,23 @@ describe("the audit vocabulary", () => {
   it("keeps an unrecognised action visible rather than hiding or throwing", () => {
     const presented = presentAuditAction("something.invented.in.2028");
     expect(presented.label).toBe("something.invented.in.2028");
-    expect(presented.severity).toBe("benign");
+    expect(presented.severity).toBe("notice");
+  });
+
+  it("has a name and a place in the filter for every event the API writes", () => {
+    const source = new URL("../../../../api/src/", import.meta.url);
+    const written = readdirSync(source, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .flatMap((file) => [
+        ...readFileSync(new URL(file, source), "utf8").matchAll(/(?:\baction: |\baudit\()"([a-z_.]+)"/g),
+      ])
+      .map((match) => match[1]!);
+    const offered = new Set(AUDIT_ACTION_GROUPS.flatMap((group) => group.actions));
+    expect(written).toContain("session.login");
+    const missing = [...new Set(written)].filter(
+      (action) => presentAuditAction(action).label === action || !offered.has(action),
+    );
+    expect(missing.sort()).toEqual([]);
   });
 
   it("classifies every action it offers as a filter", () => {

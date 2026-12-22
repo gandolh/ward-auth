@@ -66,3 +66,13 @@ Also:
 - The test passes, and fails when an entry is removed.
 - The audit page shows no raw code as a name.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 23)". Not deployed.
+
+- The nine events have a name, a weight, an explanation where the brief gives one, and a place in the filter, with two
+  new groups, "App sign-ins" and "Mail".
+- An unknown event reads as a notice. The test that expected the quietest weight for one now expects that.
+- A test reads the event names from `api/src` and fails for one without a name or a filter place. It found exactly the
+  nine.

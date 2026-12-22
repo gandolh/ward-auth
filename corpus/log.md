@@ -935,3 +935,9 @@ A tab that waited five seconds for its turn now only asks whether the session is
 A sign-in page whose app lookup gets no answer in four seconds shows the form, and says "One moment." until then. An
 interaction that can't be read is a server error, and "This sign-in has expired" is kept for one that is over. A
 refusal's description is cut to 200 characters in the page and the log. Not deployed.
+
+## [2026-12-22] done | Brief 23: the audit log names every event
+
+Nine events showed as raw codes on the console's audit page and could not be filtered for, among them a change of an
+app's sign-in settings. Each has a name, a weight and a place in the filter now, and a test keeps the console in step
+with the API. Not deployed. See [the brief](briefs/done/23-the-audit-log-names-every-event.md).

@@ -107,6 +107,14 @@ const APPS = [
     dev: "http://localhost:5182/",
     api: "/gatehouse-api",
   },
+  {
+    slug: "orangery",
+    name: "Orangery",
+    repo: "orangery",
+    envFiles: [".env"],
+    dev: "http://localhost:5183/orangery/",
+    api: "/orangery-api",
+  },
 ];
 
 async function main() {

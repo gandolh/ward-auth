@@ -873,3 +873,25 @@ From a dependency audit. `koa` 3.2.1 to 3.3.1, under `oidc-provider` (GHSA-hmmp-
 ## [2026-12-22] done | Brief 17: a checked model of the refresh tokens, and charts of the main flows
 
 `verify-sessions` describes the refresh, the sign-out and the console's endings in TLA+, and TLC tries every order of their steps. `check:conventions` fails when that code changes under the model (house-style 1.11.0). Replays run the same steps on the real routes and on the account page. Two faults in the page's own refresh became [brief 18](briefs/todo/18-the-tabs-of-one-browser-refresh-in-turn.md). `docs/user-flows.md` draws the four main flows. 1502 tests (10 new); no product code changed. See [the brief](briefs/done/17-a-checked-model-of-sessions.md).
+
+## [2026-12-22] todo | Briefs 19 to 26 filed: a deeper improvements sweep
+
+An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
+brief. Nothing was built.
+
+- [Brief 19](briefs/todo/19-the-account-page-keeps-working-after-15-minutes.md), The account page keeps working after
+  15 minutes: changing the password or signing out other devices works on a page that was open for a while.
+- [Brief 20](briefs/todo/20-back-from-an-app-shows-a-page-that-works.md), Back from an app shows a page that works:
+  the Back button after "Sign in with Ward" no longer lands on a dead page.
+- [Brief 21](briefs/todo/21-a-failed-sign-in-with-ward-is-in-the-log.md), A failed sign-in with Ward is in the log:
+  Ward's log names the reason when an app's sign-in is refused or breaks.
+- [Brief 22](briefs/todo/22-the-console-says-when-a-list-did-not-load.md), The console says when a list did not load:
+  a list that failed to load is no longer shown as an empty one.
+- [Brief 23](briefs/todo/23-the-audit-log-names-every-event.md), The audit log names every event: nine events that
+  showed as raw codes have a name, a weight and a place in the filter.
+- [Brief 24](briefs/todo/24-an-old-signing-key-stays-for-30-days.md), An old signing key stays for 30 days: the key
+  rotation advice covers signing out of Ward, and has a runbook.
+- [Brief 25](briefs/todo/25-expired-sessions-leave-the-database.md), Expired sessions leave the database: expired
+  session and confirmation rows are deleted every ten minutes, as the docs say.
+- [Brief 26](briefs/todo/26-the-consoles-tables-keep-words-whole.md), The console's tables keep words whole on a
+  phone: app names, roles and long usernames stay readable on a phone.

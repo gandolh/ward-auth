@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   CONSOLE_API_BASE,
@@ -341,6 +341,30 @@ describe("error mapping", () => {
     expect(error.status).toBe(0);
     expect(error.code).toBe("network");
     expect(error.message).toContain("never reached Ward");
+  });
+
+  it("says a change that got no answer may have been made, and a sign-in that got none never says that", async () => {
+    const api = createConsoleApi(() => Promise.reject(new TypeError("Failed to fetch")));
+    const change = (await api.disableAccount("s").catch((e: unknown) => e)) as ConsoleApiError;
+    expect(change.message).toContain("may have been made");
+    const signIn = (await api.login({ username: "u", password: "p" }).catch((e: unknown) => e)) as ConsoleApiError;
+    expect(signIn.message).not.toContain("may have been made");
+  });
+
+  it("gives up on a Ward that never answers", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms / 100));
+    const api = createConsoleApi(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("timed out", "TimeoutError"));
+          });
+        }),
+    );
+    const error = (await api.listApps().catch((e: unknown) => e)) as ConsoleApiError;
+    expect(error.code).toBe("no_answer");
+    vi.restoreAllMocks();
   });
 
   it("refuses a 200 that is not JSON rather than returning undefined", async () => {

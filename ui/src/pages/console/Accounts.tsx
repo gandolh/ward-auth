@@ -82,7 +82,10 @@ function AccountTable({
 
   return (
     <section className={look.listCard} aria-label="Accounts">
-      <TableScroll label="Accounts table" className="max-ward-list:hidden">
+      <TableScroll
+        label="Accounts table"
+        className="rounded-[inherit] focus-visible:-outline-offset-2 max-ward-list:hidden"
+      >
         <table className={look.accountTable}>
           <caption className={look.listCount}>{count}</caption>
           <thead>
@@ -216,7 +219,7 @@ function NewAccountForm({ onCreated }: { onCreated: () => void }): React.JSX.Ele
       </p>
 
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="Ward refused the account" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("Ward refused the account")} takeFocus>
           {writer.error}
         </Alert>
       )}

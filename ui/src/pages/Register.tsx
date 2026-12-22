@@ -25,7 +25,7 @@ function messageFor(code: WardErrorCode): string {
     case "invalid_request":
       return "Check the form: a username with no unusual spacing, and a real email address.";
     case "unreachable":
-      return "Ward isn't answering. Check your connection and try again.";
+      return "Ward didn't answer, so the account may exist already. Try signing in with it before you make another.";
     default:
       return "Signing up didn't work. Try again in a moment.";
   }

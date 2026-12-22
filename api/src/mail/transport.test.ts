@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -122,5 +124,36 @@ describe("a From display name override", () => {
     expect(mailboxAddress("Ward <ward@gandolh.ro>")).toBe("ward@gandolh.ro");
     expect(mailboxAddress("ward@gandolh.ro")).toBe("ward@gandolh.ro");
     expect(mailboxAddress('"Ward <x>" <ward@gandolh.ro>')).toBe("ward@gandolh.ro");
+  });
+});
+
+describe("an SMTP server that falls silent", () => {
+  // sign-up waits for the mail, and its page waits ten seconds in all
+  async function failsAfter(greeting: string): Promise<number> {
+    const sockets: Socket[] = [];
+    const server = createServer((socket) => {
+      sockets.push(socket);
+      socket.write(greeting);
+    }).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const smtp: MailTransport = { kind: "smtp", host: "127.0.0.1", port, user: "u", password: "p", from: "w@x.test" };
+
+    const started = performance.now();
+    try {
+      await expect(sendMail({ to: "alice@example.com", subject: "s", text: "t" }, smtp)).rejects.toThrow();
+      return performance.now() - started;
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      server.close();
+    }
+  }
+
+  it("is given up on when it never greets", async () => {
+    expect(await failsAfter("")).toBeLessThan(8_000);
+  });
+
+  it("is given up on when it stops after its greeting", async () => {
+    expect(await failsAfter("220 ready\r\n")).toBeLessThan(8_000);
   });
 });

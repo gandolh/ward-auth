@@ -41,7 +41,7 @@ export const lede = "mb-6 max-w-[36rem] text-sm text-ward-text-muted max-console
 export const back = "mb-3 inline-block text-sm";
 
 // A long id in a sentence breaks so the page stays in the screen. In a table it stays whole and the table scrolls.
-export const id = "font-ward-mono text-sm text-ward-text-muted wrap-anywhere [table_&]:wrap-normal";
+export const id = "font-ward-mono text-sm text-ward-text-muted wrap-anywhere [table_&]:whitespace-nowrap";
 
 export const sr = "sr-only";
 

@@ -67,8 +67,10 @@ Ward's `{ error: "<code>" }` is a contract every app and the login page read.
 _2026-11-12_ — `server.ts` sets `keepAliveTimeout` to 125 s, above Caddy's
 two-minute idle keep-alive to its upstream, and nothing else.
 `connectionTimeout` and `requestTimeout` stay at Fastify's 0: registration
-and `/notify` await the mail transport, which sets no limit of its own, and a
-slow SMTP server keeps nodemailer's timeouts. `trustProxy` stays unset: the
+and `/notify` await the mail transport. Since 2026-12-22 the transport has its
+own limits (2.5 s to connect, 2 s for the greeting, 3 s of silence), so that a
+silent SMTP server fails before the sign-up page gives up at ten seconds.
+`trustProxy` stays unset: the
 lockout reads the socket and the forwarded header itself
 ([decisions-implementation.md](./decisions-implementation.md)), and no
 decision reads `request.ip`. Shutdown is `close-with-grace` (8 s, under

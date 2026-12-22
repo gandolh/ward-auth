@@ -35,7 +35,7 @@ function passwordMessage(code: WardErrorCode): string {
     case "password_too_long":
       return "That new password is too long.";
     case "unreachable":
-      return "Ward isn't answering. Try again in a moment.";
+      return "Ward didn't answer, so the password may have changed. If you're signed out, sign in with the new one.";
     default:
       return "The password wasn't changed. Try again in a moment.";
   }
@@ -477,14 +477,19 @@ function OtherDevices({ onSignedOut }: { onSignedOut: () => void }): React.JSX.E
 
 function SignOut({ username }: { username: string }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function onClick(): Promise<void> {
     setBusy(true);
+    setFailed(false);
     try {
       await logout();
-    } catch {
-      // Nothing to do about it, and nothing to tell the person: the cookies are
-      // either cleared or about to be refused.
+    } catch (error) {
+      if (!(error instanceof WardApiError && error.status === 401)) {
+        setFailed(true);
+        setBusy(false);
+        return;
+      }
     }
     window.location.replace(loginUrlFor(DEFAULT_NEXT));
   }
@@ -492,6 +497,7 @@ function SignOut({ username }: { username: string }): React.JSX.Element {
   return (
     <>
       <h2 className={passTitle}>Sign out</h2>
+      {failed && <Notice tone="error">That didn&apos;t work, and you may still be signed in. Try again.</Notice>}
       <div className="max-sm:flex max-sm:items-center max-sm:gap-3">
         <p className={note}>Ends this session only, on this device. Signed in as {username}.</p>
         <button

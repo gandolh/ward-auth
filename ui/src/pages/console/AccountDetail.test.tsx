@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -26,9 +26,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(apps: () => Promise<Response>): void {
+function open(apps: () => Promise<Response>, others: Record<string, () => Promise<Response>> = {}): void {
   vi.stubGlobal("fetch", (url: string) => {
     const path = url.replace("/ward-api/console", "");
+    const other = others[path];
+    if (other !== undefined) return other();
     if (path === "/session") return json(200, { session });
     if (path === "/accounts/s-ana") return json(200, { account, grants: [], liveSessions: 0 });
     if (path === "/accounts/s-ana/sessions") return json(200, { sessions: [] });
@@ -80,5 +82,46 @@ describe("the app choice under Access", () => {
       expect(select.disabled).toBe(false);
     });
     expect(failed()).toBeNull();
+  });
+});
+
+describe("a console sign-out", () => {
+  function signOut(answer: () => Promise<Response>): void {
+    open(() => json(200, { apps: [] }), { "/logout": answer });
+  }
+
+  it("that gets no answer keeps the console open and says so", async () => {
+    signOut(() => Promise.reject(new TypeError("Failed to fetch")));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Not signed out" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("of a console session that is over already shows the sign-in form", async () => {
+    signOut(() => json(401, { error: "unauthorized" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("Signed out of the console.")).toBeTruthy();
+  });
+});
+
+describe("a change that gets no answer", () => {
+  it("says it may have been made, and loads the account again", async () => {
+    let renamed = false;
+    open(() => json(200, { apps: [] }), {
+      "/accounts/s-ana": () =>
+        json(200, { account: { ...account, username: renamed ? "bea" : "ana" }, grants: [], liveSessions: 0 }),
+      "/accounts/s-ana/username": () => {
+        renamed = true;
+        return Promise.reject(new TypeError("Failed to fetch"));
+      },
+    });
+    fireEvent.change(await screen.findByLabelText(/^Username/), { target: { value: "bea" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Rename" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "bea" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No answer from Ward" })).toBeTruthy();
+    expect(screen.getByText(/the change may have been made/)).toBeTruthy();
   });
 });

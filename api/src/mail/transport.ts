@@ -55,6 +55,10 @@ async function writeToOutbox(dir: string, envelope: Envelope): Promise<SentMail>
   return { kind: "file", messageId: info.messageId, path };
 }
 
+// Sign-up waits for the mail, and the page gives up after ten seconds. A silent server has to fail well inside that,
+// even when each of these runs to its end.
+const SMTP_TIME_LIMITS = { connectionTimeout: 2_500, greetingTimeout: 2_000, socketTimeout: 3_000 };
+
 async function sendOverSmtp(target: Extract<MailTransport, { kind: "smtp" }>, envelope: Envelope): Promise<SentMail> {
   const secure = target.port === 465;
   const mailer = createTransport({
@@ -62,6 +66,7 @@ async function sendOverSmtp(target: Extract<MailTransport, { kind: "smtp" }>, en
     port: target.port,
     secure,
     requireTLS: !secure,
+    ...SMTP_TIME_LIMITS,
     auth: { user: target.user, pass: target.password },
   });
 

@@ -961,3 +961,13 @@ Tables scroll sideways instead of cutting names and roles into pieces, and no co
 screen, even with a 192-character username. Not deployed. See
 [the brief](briefs/done/26-the-consoles-tables-keep-words-whole.md).
 
+
+## [2026-12-22] fix | A request with no answer is not shown as done or failed
+
+A sign-up, a sign-out, a password change and a console change that get no answer now say that they may or may not have
+happened, and a sign-out that fails keeps the page. The console's calls give up after ten seconds, and its lists load
+again after a change with no answer. Sending mail gives up on a silent server in under eight seconds. The expired or
+used confirmation link has one true text, and hyphenated names stay whole in the console's tables. Not deployed; the
+server changed too, so it needs `node cli.ts ward all`. See
+[brief 25](briefs/done/25-expired-sessions-leave-the-database.md) and
+[brief 26](briefs/done/26-the-consoles-tables-keep-words-whole.md).

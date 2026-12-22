@@ -86,7 +86,7 @@ export function OidcClientPanel({
       }
     >
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="Ward refused the client settings" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("Ward refused the client settings")} takeFocus>
           {writer.error}
         </Alert>
       )}

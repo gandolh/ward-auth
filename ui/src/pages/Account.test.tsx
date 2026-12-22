@@ -8,16 +8,22 @@ import { Account } from "./Account.js";
 
 let access = true;
 let calls: string[] = [];
+// what a path answers instead of its usual reply: a status, or nothing at all
+let broken: Record<string, number | "silent"> = {};
 
 const json = (status: number, body: object) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
   access = true;
   calls = [];
+  broken = {};
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     const path = url.replace("/ward-api", "");
     calls.push(path);
+    const fault = broken[path];
+    if (fault !== undefined)
+      return fault === "silent" ? Promise.reject(new TypeError("Failed to fetch")) : json(fault, {});
     if (path === "/session")
       return json(200, access ? { active: true, subject: "s", username: "alice" } : { active: false });
     if (path === "/refresh") {
@@ -106,5 +112,46 @@ describe("the password form", () => {
     expect(await screen.findByText("That's not your current password.")).toBeTruthy();
     expect(screen.queryByText(/^Password changed\./)).toBeNull();
     expect(sent("/account/password")).toBe(2);
+  });
+});
+
+describe("a sign-out", () => {
+  const leave = () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+    return replace;
+  };
+
+  it.each(["silent", 502] as const)("that fails (%s) keeps the page and says so", async (fault) => {
+    await open();
+    const replace = leave();
+    broken["/refresh/logout"] = fault;
+    press("Sign out");
+    expect(await screen.findByText("That didn't work, and you may still be signed in. Try again.")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByText("Sign out", { selector: "button" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("of a session that is over already goes to the sign-in page", async () => {
+    await open();
+    const replace = leave();
+    broken["/refresh/logout"] = 401;
+    press("Sign out");
+    await vi.waitFor(() => {
+      expect(replace).toHaveBeenCalledOnce();
+    });
+  });
+});
+
+describe("a password change that gets no answer", () => {
+  it("says the password may have changed", async () => {
+    await open();
+    broken["/account/password"] = "silent";
+    changePassword("right-password");
+    expect(
+      await screen.findByText(
+        "Ward didn't answer, so the password may have changed. If you're signed out, sign in with the new one.",
+      ),
+    ).toBeTruthy();
   });
 });

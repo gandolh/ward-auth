@@ -11,7 +11,7 @@ import { ConsoleLogin } from "./Login.js";
 import { consoleHref, parseConsoleLocation, railSectionFor, type ConsoleView } from "./nav.js";
 import { sessionRemaining } from "./format.js";
 import { ConsoleProvider, useConsoleContextValue } from "./session.js";
-import { isUnauthorized, useAnnounce } from "./ui.js";
+import { Alert, isUnauthorized, useAnnounce } from "./ui.js";
 import "./console.css";
 import * as look from "./looks.js";
 
@@ -36,6 +36,8 @@ export function ConsoleRoutes(): React.JSX.Element {
   const [notice, setNotice] = useState<{ title: string; text: string } | undefined>(undefined);
   const [now, setNow] = useState(() => Date.now());
   const { announce, region } = useAnnounce();
+  const [stale, setStale] = useState(0);
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -71,7 +73,11 @@ export function ConsoleRoutes(): React.JSX.Element {
     });
   }, []);
 
-  const context = useConsoleContextValue({ basePath, onUnauthorized, touch, announce });
+  const markStale = useCallback(() => {
+    setStale((count) => count + 1);
+  }, []);
+
+  const context = useConsoleContextValue({ basePath, onUnauthorized, touch, announce, stale, markStale });
 
   const remaining = session === null || session === undefined ? undefined : sessionRemaining(session, now);
   const remainingSeconds = remaining?.seconds;
@@ -116,6 +122,12 @@ export function ConsoleRoutes(): React.JSX.Element {
       <TopBar
         basePath={basePath}
         remaining={remaining}
+        onTry={() => {
+          setSignOutFailed(false);
+        }}
+        onFailed={() => {
+          setSignOutFailed(true);
+        }}
         onSignedOut={() => {
           setSession(null);
           setNotice(signedOut("Signed out of the console."));
@@ -127,6 +139,11 @@ export function ConsoleRoutes(): React.JSX.Element {
           <Rail basePath={basePath} view={view} />
           <main className={look.main}>
             <div className={look.mainInner}>
+              {signOutFailed ? (
+                <Alert tone="error" title="Not signed out" takeFocus>
+                  Signing out didn&rsquo;t work, so the console may still be open. Try again.
+                </Alert>
+              ) : null}
               <Screen view={view} basePath={basePath} />
             </div>
           </main>
@@ -140,10 +157,14 @@ export function ConsoleRoutes(): React.JSX.Element {
 function TopBar({
   basePath,
   remaining,
+  onTry,
+  onFailed,
   onSignedOut,
 }: {
   basePath: string;
   remaining: { text: string; low: boolean } | undefined;
+  onTry: () => void;
+  onFailed: () => void;
   onSignedOut: () => void;
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
@@ -175,10 +196,16 @@ function TopBar({
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            void consoleApi.logout().finally(() => {
-              if (mounted.current) setBusy(false);
-              onSignedOut();
-            });
+            onTry();
+            void consoleApi
+              .logout()
+              .then(onSignedOut, (error: unknown) => {
+                if (isUnauthorized(error)) onSignedOut();
+                else onFailed();
+              })
+              .finally(() => {
+                if (mounted.current) setBusy(false);
+              });
           }}
         >
           {busy ? "Signing out…" : "Sign out"}

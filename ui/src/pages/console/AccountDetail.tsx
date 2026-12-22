@@ -129,7 +129,7 @@ function AccountBody({
       </p>
 
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="Ward refused the change" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("Ward refused the change")} takeFocus>
           {writer.error}
         </Alert>
       )}
@@ -518,7 +518,7 @@ function SessionsPanel({
       note="Ward keeps no device name or address for a live session, because refresh_tokens has no such column. A family id below is the only handle. What's shown as issued is the last refresh, not the original sign-in."
     >
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="The session was not ended" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("The session was not ended")} takeFocus>
           {writer.error}
         </Alert>
       )}
@@ -700,7 +700,7 @@ function AccessPanel({
       note="A grant is the estate's actual security boundary: this account can use exactly the apps listed here, as exactly these roles, and nothing else. There is no wildcard. Even the owner account holds one explicit row per app."
     >
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="The grant was not written" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("The grant was not written")} takeFocus>
           {writer.error}
         </Alert>
       )}

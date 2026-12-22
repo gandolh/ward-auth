@@ -185,7 +185,7 @@ function NewAppForm({ onCreated }: { onCreated: () => void }): React.JSX.Element
       </p>
 
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="Ward refused the app" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("Ward refused the app")} takeFocus>
           {writer.error}
         </Alert>
       )}

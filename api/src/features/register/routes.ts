@@ -349,8 +349,8 @@ function verifyPage(outcome: VerifyOutcome): string {
     invalid_token: {
       title: "Link not valid",
       message:
-        "This confirmation link is not valid. It may already have been used, in which case " +
-        "there is nothing left to do.",
+        "This confirmation link is not valid. It may have expired, or it may have been used already, in which " +
+        "case there is nothing left to do. Your account still works.",
     },
     invalid_request: {
       title: "Link not valid",

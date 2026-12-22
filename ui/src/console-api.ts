@@ -1,3 +1,5 @@
+import { ANSWER_TIMEOUT_MS } from "./lib/api.js";
+
 export const CONSOLE_API_BASE = "/ward-api/console";
 
 export interface ConsoleSessionView {
@@ -233,6 +235,10 @@ export function describeConsoleError(status: number, code: string): string {
       return "Ward failed while handling the request. Check the service log.";
     case "network":
       return "The request never reached Ward. Check that the service is running.";
+    case "no_answer":
+      return "Ward didn't answer. Check that the service is running.";
+    case "change_unanswered":
+      return "Ward didn't answer, so the change may have been made. Check what is there before you try again.";
     case "malformed_response":
       return "Ward answered with something this console could not read.";
     default:
@@ -323,23 +329,34 @@ export function createConsoleApi(fetchImpl?: FetchLike): ConsoleApi {
     const headers: Record<string, string> = { accept: "application/json" };
     if (body !== undefined) headers["content-type"] = "application/json";
 
+    const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
+    // signing in and out change nothing on record
+    const changes = (rest.method ?? "GET") !== "GET" && path !== "/login" && path !== "/logout";
+    const unanswered = (): ConsoleApiError => {
+      const code = changes ? "change_unanswered" : signal.aborted ? "no_answer" : "network";
+      return new ConsoleApiError(0, code, describeConsoleError(0, code));
+    };
+
     let response: Response;
+    let text = "";
     try {
       response = await doFetch(`${CONSOLE_API_BASE}${path}`, {
         ...rest,
+        signal,
         headers,
         credentials: "same-origin",
         cache: "no-store",
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+      // the limit can also run out between the headers and the body
+      if (response.status !== 204) text = await response.text();
     } catch {
-      throw new ConsoleApiError(0, "network", describeConsoleError(0, "network"), undefined);
+      throw unanswered();
     }
 
     if (response.status === 204) return undefined as T;
 
     let parsed: unknown;
-    const text = await response.text();
     if (text === "") {
       parsed = undefined;
     } else {

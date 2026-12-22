@@ -66,3 +66,6 @@ Done 2026-12-22, in the commit ending in "(brief 26)". Not deployed.
 - Looked at in Chromium at 390x844 and 1280x800, light and dark, with a 192-character username, live sessions and a
   Romanian app name: no console page is wider than the screen.
 
+
+Added 2026-12-22, after a review: a name with hyphens stays on one line in a table too, and the focus ring of the
+accounts table is drawn inside its card. Looked at in Chromium at 390x844 and 1280x800, light and dark.

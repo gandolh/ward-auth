@@ -115,7 +115,7 @@ function AppBody({
       </p>
 
       {writer.error === undefined ? null : (
-        <Alert tone="error" title="Ward refused the change" takeFocus>
+        <Alert tone="error" title={writer.errorTitle("Ward refused the change")} takeFocus>
           {writer.error}
         </Alert>
       )}

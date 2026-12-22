@@ -63,3 +63,6 @@ Done 2026-12-22, in the commit ending in "(brief 25)". Not deployed.
 - A confirmation link opened after its row is gone answers "Link not valid" (`invalid_token`), no longer "Link
   expired" (`expired_token`).
 
+
+Added 2026-12-22, after a review: the "Link not valid" page says that the link may have expired or been used already,
+and that the account still works. The JSON answers are unchanged.

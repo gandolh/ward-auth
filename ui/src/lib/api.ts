@@ -75,7 +75,7 @@ async function parseBody(response: Response): Promise<unknown> {
   }
 }
 
-const ANSWER_TIMEOUT_MS = 10_000;
+export const ANSWER_TIMEOUT_MS = 10_000;
 // A refresh that is cut off after Ward spent the token leaves the browser holding the spent one, and showing that
 // later ends the session. So it waits much longer than the others.
 const REFRESH_TIMEOUT_MS = 60_000;

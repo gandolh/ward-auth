@@ -192,6 +192,7 @@ export function useLoadable<T>(
   key: string,
   load: () => Promise<T>,
   onUnauthorized: () => void,
+  stale = 0,
 ): { result: Loadable<T>; reload: () => void } {
   const [result, setResult] = useState<Loadable<T>>({ state: "loading" });
   const [nonce, setNonce] = useState(0);
@@ -224,13 +225,15 @@ export function useLoadable<T>(
           unauthorizedRef.current();
           return;
         }
-        setResult({ state: "failed", message: messageFor(error), code: codeFor(error) });
+        const failed: Loadable<T> = { state: "failed", message: messageFor(error), code: codeFor(error) };
+        // a load that only went stale keeps what it shows when Ward stays silent
+        setResult((current) => (current.state === "ready" && isUnanswered(error) ? current : failed));
       },
     );
     return () => {
       live = false;
     };
-  }, [key, nonce]);
+  }, [key, nonce, stale]);
 
   return {
     result,
@@ -242,6 +245,10 @@ export function useLoadable<T>(
 
 export function isUnauthorized(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 401;
+}
+
+function isUnanswered(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 0;
 }
 
 export function codeFor(error: unknown): string {

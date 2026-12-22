@@ -67,3 +67,21 @@ All settled. None is open.
 - A wrong current password (401 `invalid_credentials`) is never sent twice.
 - Empty fields send no request, and a success and an error never show together.
 - `npm run check` exits 0. Deploy step: `ward`, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 19)". Not deployed.
+
+- **`withSession`** in `ui/src/lib/session.ts` carries the three `/account` calls: on 401 `unauthorized` it reads the
+  session once, in brief 18's turn, and sends the call again if the person is signed in.
+- **The password form** sends nothing while a field is empty: it marks each empty one, as the sign-in form does, and
+  focuses the first. The success notice goes when a new try starts. "Sign out my other devices" drops its old count the
+  same way, so a count and an error can't show together there either.
+- **Tests:** `ui/src/lib/session.test.ts` (the helper, and `readSession` without Web Locks) and
+  `ui/src/pages/Account.test.tsx`. The four page tests failed against the page as it was.
+- **The model** needed no new step: its `Reload` action already is a tab reading the session again. The comment says so.
+- **In a browser,** against a local Ward with a made-up account and the access cookie removed: both buttons did their
+  work, with one refresh each, and empty fields sent nothing.
+
+Deploy: `node cli.ts ward deploy`, from the vps-deploy checkout.
+

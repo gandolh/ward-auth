@@ -879,7 +879,7 @@ From a dependency audit. `koa` 3.2.1 to 3.3.1, under `oidc-provider` (GHSA-hmmp-
 An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
 brief. Nothing was built.
 
-- [Brief 19](briefs/todo/19-the-account-page-keeps-working-after-15-minutes.md), The account page keeps working after
+- [Brief 19](briefs/done/19-the-account-page-keeps-working-after-15-minutes.md), The account page keeps working after
   15 minutes: changing the password or signing out other devices works on a page that was open for a while.
 - [Brief 20](briefs/todo/20-back-from-an-app-shows-a-page-that-works.md), Back from an app shows a page that works:
   the Back button after "Sign in with Ward" no longer lands on a dead page.
@@ -899,4 +899,8 @@ brief. Nothing was built.
 ## [2026-12-22] done | Brief 18: the tabs of one browser refresh in turn
 
 Two tabs on the account page, back after more than 15 minutes, both show the account: they take turns through a Web Lock, so only the first one refreshes. The two expected failures in the replay now pass, and the checked model's `today` configs hold. Not deployed. See [the brief](briefs/done/18-the-tabs-of-one-browser-refresh-in-turn.md).
+
+## [2026-12-22] done | Brief 19: the account page keeps working after 15 minutes
+
+"Change password" and "Sign out my other devices" no longer answer "You're signed out" on a page left open: a refused call renews the session once, in the same turn the tabs take, and goes again. Empty password fields send nothing, and an old success notice no longer sits beside a new error. Not deployed. See [the brief](briefs/done/19-the-account-page-keeps-working-after-15-minutes.md).
 

@@ -1,4 +1,4 @@
-import { readSessionState, refresh, type SessionResult } from "./api.js";
+import { WardApiError, readSessionState, refresh, type SessionResult } from "./api.js";
 
 export type Session =
   | { readonly status: "loading" }
@@ -75,4 +75,18 @@ export function readSession(): Promise<Session> {
     inFlight = undefined;
   });
   return inFlight;
+}
+
+// The access cookie lasts 15 minutes and the page can stay open for longer, so a refused call reads the session once
+// and goes again. Ward answers `unauthorized` before it reads the body or counts an attempt.
+export async function withSession<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof WardApiError) || error.code !== "unauthorized") throw error;
+    const session = await readSession();
+    if (session.status === "signed-in") return send();
+    if (session.status === "unreachable") throw new WardApiError("unreachable", 0);
+    throw error;
+  }
 }

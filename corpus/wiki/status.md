@@ -84,7 +84,8 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 - **A checked model of the refresh tokens** (2026-12-22, nothing to deploy).
   [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md) tries every order of a refresh, a sign-out and the
   console's endings; `check:conventions` fails when that code changes under it (house-style 1.11.0). It found two faults
-  in the account page, fixed the same day (not deployed): the tabs of one browser now take turns when they refresh. The main flows are drawn
+  in the account page, fixed the same day (not deployed): the tabs of one browser now take turns when they refresh. The page's
+  two buttons also keep working after 15 minutes: a refused call renews the session and goes again. The main flows are drawn
   in [docs/user-flows.md](../../docs/user-flows.md).
 - **ward-auth** (`shared-library/`, 1.3.0 on 2026-12-21). 0.4.0 renames a user,
   0.5.0 shapes a new Ward user's name, 0.6.0 disables a local user, 0.6.1

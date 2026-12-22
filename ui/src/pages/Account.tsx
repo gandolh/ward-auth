@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { Field } from "../components/Field.js";
@@ -20,7 +20,7 @@ import { useOpenApps } from "../lib/open-apps.js";
 import { CAN_CHANGE_OWN_PASSWORD, CAN_READ_OWN_EMAIL, CAN_REVOKE_OTHER_SESSIONS } from "../lib/self-service.js";
 import { deadlineIn, useCountdown } from "../lib/use-countdown.js";
 import { formatWait } from "../lib/wait.js";
-import { readSession, type Session } from "../lib/session.js";
+import { readSession, withSession, type Session } from "../lib/session.js";
 
 const passLabel = "mb-1 block text-xs text-ward-text-faint";
 
@@ -102,7 +102,7 @@ function useOwnAccount(onSignedOut: () => void): OwnAccount {
   useEffect(() => {
     if (!CAN_READ_OWN_EMAIL) return;
     let live = true;
-    void getAccount().then(
+    void withSession(getAccount).then(
       (data) => {
         if (live) setState({ state: "ready", data });
       },
@@ -239,6 +239,10 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
   const [failure, setFailure] = useState<WardErrorCode | undefined>();
   const [mismatch, setMismatch] = useState(false);
   const [done, setDone] = useState(false);
+  const [missing, setMissing] = useState({ current: false, next: false, confirm: false });
+  const currentRef = useRef<HTMLInputElement>(null);
+  const nextRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const [lockedUntil, setLockedUntil] = useState<number | undefined>();
 
   const waitLeft = useCountdown(lockedUntil);
@@ -247,6 +251,16 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy || lockedOut) return;
+    setDone(false);
+
+    const blank = { current: current === "", next: next === "", confirm: confirm === "" };
+    setMissing(blank);
+    if (blank.current || blank.next || blank.confirm) {
+      setMismatch(false);
+      setFailure(undefined);
+      (blank.current ? currentRef : blank.next ? nextRef : confirmRef).current?.focus();
+      return;
+    }
 
     if (next !== confirm) {
       setMismatch(true);
@@ -257,7 +271,7 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
     setBusy(true);
     setFailure(undefined);
     try {
-      await changeOwnPassword(current, next);
+      await withSession(() => changeOwnPassword(current, next));
       setDone(true);
       setCurrent("");
       setNext("");
@@ -322,6 +336,8 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
               autoComplete="current-password"
               required
               value={current}
+              inputRef={currentRef}
+              error={missing.current ? "Enter your current password." : undefined}
               disabled={busy || lockedOut}
               onChange={(event) => {
                 setCurrent(event.target.value);
@@ -338,6 +354,8 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
                 minLength={8}
                 hint="At least 8 characters."
                 value={next}
+                inputRef={nextRef}
+                error={missing.next ? "Enter a new password." : undefined}
                 disabled={busy || lockedOut}
                 onChange={(event) => {
                   setNext(event.target.value);
@@ -351,7 +369,14 @@ function ChangePassword({ onSignedOut }: { onSignedOut: () => void }): React.JSX
                 autoComplete="new-password"
                 required
                 value={confirm}
-                error={mismatch ? "The two new passwords don't match." : undefined}
+                inputRef={confirmRef}
+                error={
+                  missing.confirm
+                    ? "Type the new password again."
+                    : mismatch
+                      ? "The two new passwords don't match."
+                      : undefined
+                }
                 disabled={busy || lockedOut}
                 onChange={(event) => {
                   setConfirm(event.target.value);
@@ -383,8 +408,9 @@ function OtherDevices({ onSignedOut }: { onSignedOut: () => void }): React.JSX.E
     if (busy) return;
     setBusy(true);
     setFailure(undefined);
+    setRevoked(undefined);
     try {
-      setRevoked((await revokeOtherSessions()).revoked);
+      setRevoked((await withSession(revokeOtherSessions)).revoked);
     } catch (error) {
       const code = error instanceof WardApiError ? error.code : "unexpected";
       if (code === "unauthorized") {

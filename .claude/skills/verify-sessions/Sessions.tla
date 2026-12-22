@@ -176,7 +176,8 @@ ReadSessionStateAgain(t) ==
                 THEN "account" ELSE "signed out")
   /\ UNCHANGED <<tokens, young, disabled, cookie, access, shown, reply, ended, lateShow, tooStrict>>
 
-(* The person comes back to a tab that shows the account, and it loads again. *)
+(* A tab that shows the account reads the session again: the person comes back and it loads, or a button on it is *)
+(* refused and withSession calls readSession.                                                                      *)
 Reload(t) ==
   /\ tab[t] = "account"
   /\ tab' = [tab EXCEPT ![t] = "loading"]

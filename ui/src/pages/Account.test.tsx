@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Account } from "./Account.js";
+
+let access = true;
+let calls: string[] = [];
+
+const json = (status: number, body: object) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+beforeEach(() => {
+  access = true;
+  calls = [];
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    const path = url.replace("/ward-api", "");
+    calls.push(path);
+    if (path === "/session")
+      return json(200, access ? { active: true, subject: "s", username: "alice" } : { active: false });
+    if (path === "/refresh") {
+      access = true;
+      return json(200, { subject: "s" });
+    }
+    if (path === "/apps") return json(200, []);
+    if (!access) return json(401, { error: "unauthorized" });
+    if (path === "/account/sessions/revoke-others") return json(200, { revoked: 2 });
+    if (path === "/account/password") {
+      const body = JSON.parse(init.body as string) as { currentPassword: string };
+      return body.currentPassword === "right-password"
+        ? json(200, { sessionsRevoked: 0 })
+        : json(401, { error: "invalid_credentials" });
+    }
+    return json(200, { username: "alice", email: null, emailVerified: false });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function open(): Promise<void> {
+  render(
+    <MemoryRouter>
+      <Account />
+    </MemoryRouter>,
+  );
+  await screen.findByText("None on record. This account was created from the console.");
+}
+
+const field = (label: string): HTMLElement => screen.getByLabelText(label);
+
+const fill = (label: string, value: string): void => {
+  fireEvent.change(field(label), { target: { value } });
+};
+
+const press = (name: string): void => {
+  fireEvent.click(screen.getByText(name, { selector: "button" }));
+};
+
+function changePassword(current: string): void {
+  fill("Current password", current);
+  fill("New password", "a-new-password");
+  fill("New password again", "a-new-password");
+  press("Change password");
+}
+
+const sent = (path: string) => calls.filter((call) => call === path).length;
+
+describe("the account page, left open until the access cookie ran out", () => {
+  it("changes the password", async () => {
+    await open();
+    access = false;
+    changePassword("right-password");
+    expect(await screen.findByText(/^Password changed\./)).toBeTruthy();
+  });
+
+  it("signs out the other devices and says how many", async () => {
+    await open();
+    access = false;
+    press("Sign out my other devices");
+    expect(await screen.findByText("2 other sessions signed out.")).toBeTruthy();
+  });
+});
+
+describe("the password form", () => {
+  it("sends nothing while a field is empty, and marks and focuses the first one", async () => {
+    await open();
+    fill("Current password", "right-password");
+    press("Change password");
+    expect(sent("/account/password")).toBe(0);
+    expect(document.activeElement).toBe(screen.getByLabelText("New password"));
+    expect(screen.getByLabelText("New password").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Current password").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByText(/The password wasn't changed/)).toBeNull();
+  });
+
+  it("drops the success notice when the next try fails", async () => {
+    await open();
+    changePassword("right-password");
+    await screen.findByText(/^Password changed\./);
+    changePassword("wrong-password");
+    expect(await screen.findByText("That's not your current password.")).toBeTruthy();
+    expect(screen.queryByText(/^Password changed\./)).toBeNull();
+    expect(sent("/account/password")).toBe(2);
+  });
+});

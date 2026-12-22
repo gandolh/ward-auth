@@ -85,8 +85,10 @@ The other device isn't told. An app asks Ward at most every 30 seconds, and Ward
 press a button on it. Until then the other device still shows what it showed before. After a password change this browser
 has a new session, so its own apps ask you to sign in again too.
 
-Left out: a new password that is too short or typed differently the second time, Ward not answering, and a page that has
-been open for more than 15 minutes. On such a page both buttons answer "You're signed out" until you load it again.
+A page that has been open for more than 15 minutes renews the session when you press a button on it, and then does what
+you asked.
+
+Left out: an empty field, a new password that is too short or typed differently the second time, and Ward not answering.
 
 ## An admin ends a session or disables an account
 

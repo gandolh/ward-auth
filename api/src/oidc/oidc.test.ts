@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rename, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,6 +11,9 @@ import { SignJWT, createLocalJWKSet, decodeJwt, importJWK, jwtVerify, type JWK }
 import { errors } from "oidc-provider";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { generateSigningKeyFile } from "../tokens/keygen.js";
+import { loadKeySet, previousSigningKeyPath } from "../tokens/keys.js";
+import { resetTokenServiceForTests } from "../tokens/service.js";
 import { DENIAL_DESCRIPTIONS } from "./denials.js";
 
 const ORIGIN = "https://ward.test";
@@ -59,7 +62,6 @@ beforeAll(async () => {
   process.env["WARD_UI_URL"] = UI;
 
   const config = await import("../config.js");
-  const { generateSigningKeyFile } = await import("../tokens/keygen.js");
   await generateSigningKeyFile(config.WARD_SIGNING_KEY_PATH);
 
   mod = {
@@ -906,6 +908,66 @@ describe("RP-initiated logout", () => {
     expect(location(confirmed)).toBe(`${POST_LOGOUT_URI}?state=later`);
   });
 
+  it("ends the Ward session for an ID token the old key signed, while that key is in its slot", async () => {
+    const subject = await newUser("gil");
+    const browser = new Browser();
+    const started = startSignIn();
+    const { landed } = await runFlow(browser, started, "gil");
+    const idToken = (await exchange(landed.searchParams.get("code")!, started.verifier)).json<{
+      id_token: string;
+    }>().id_token;
+    const family = String(decodeJwt(idToken)["ward_sid"]);
+
+    const keyPath = process.env["WARD_SIGNING_KEY_PATH"]!;
+    const before = app;
+    await rename(keyPath, previousSigningKeyPath(keyPath));
+    try {
+      await generateSigningKeyFile(keyPath);
+      resetTokenServiceForTests();
+      app = await mod.buildApp();
+      await app.ready();
+
+      const end = await browser.request(
+        "GET",
+        `${ISSUER}/session/end?${new URLSearchParams({
+          id_token_hint: idToken,
+          post_logout_redirect_uri: POST_LOGOUT_URI,
+        }).toString()}`,
+      );
+      expect(end.statusCode, end.body).toBe(200);
+      expect(mod.resolve.hasLiveFamily(db, family, subject)).toBe(false);
+    } finally {
+      if (app !== before) await app.close();
+      app = before;
+      await rename(previousSigningKeyPath(keyPath), keyPath);
+      resetTokenServiceForTests();
+    }
+  });
+
+  it("ends nothing for an ID token whose session belongs to another person", async () => {
+    const owner = await newUser("hal");
+    const other = await newUser("ivy");
+    const browser = new Browser();
+    await browser.signIn("hal");
+    const family = mod.refresh.listLiveTokensForSubject(db, owner)[0]!.family_id;
+    const { privateKey, kid } = (await loadKeySet(process.env["WARD_SIGNING_KEY_PATH"]!)).current;
+    const idToken = await new SignJWT({ ward_sid: family })
+      .setProtectedHeader({ alg: "EdDSA", kid })
+      .setIssuer(ISSUER)
+      .setSubject(other)
+      .setAudience("atrium")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    const end = await browser.request(
+      "GET",
+      `${ISSUER}/session/end?${new URLSearchParams({ id_token_hint: idToken }).toString()}`,
+    );
+    expect(end.statusCode, end.body).toBe(200);
+    expect(mod.resolve.hasLiveFamily(db, family, owner)).toBe(true);
+  });
+
   it("revokes nothing without an id_token_hint", async () => {
     const subject = await newUser("erin");
     const browser = new Browser();
@@ -1016,7 +1078,6 @@ describe("a sign-in that fails inside the provider is in the log", () => {
   it("shows and logs only the first 200 characters of a refusal's description", async () => {
     const { createWardProvider } = await import("./provider.js");
     const { oidcLayout } = await import("./layout.js");
-    const { loadKeySet } = await import("../tokens/keys.js");
     const logged: { error_description?: string }[] = [];
     const log = { info: () => {}, warn: (line: object) => logged.push(line), error: () => {} };
     const provider = createWardProvider({

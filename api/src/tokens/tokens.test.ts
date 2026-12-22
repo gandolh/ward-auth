@@ -294,6 +294,7 @@ describe("keygen", () => {
 
     await expect(generateSigningKeyFile(path)).rejects.toThrow(/refusing to overwrite/);
     await expect(generateSigningKeyFile(path)).rejects.toThrow(/npm run keygen/);
+    await expect(generateSigningKeyFile(path)).rejects.toThrow(/wait at least 30 days/);
 
     const forced = await generateSigningKeyFile(path, { force: true });
     expect(forced.kid).not.toBe(first.kid);
@@ -366,7 +367,7 @@ describe("the previous-key slot is trust granted by a filename", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain(keySetA.current.kid);
     expect(messages[0]).toContain(previous);
-    expect(messages[0]).toContain(`${ACCESS_TOKEN_TTL_SECONDS / 60} minutes`);
+    expect(messages[0]).toContain("30 days");
     expect(messages[0]).toMatch(/rm /);
 
     await rm(previous);

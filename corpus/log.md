@@ -887,9 +887,9 @@ brief. Nothing was built.
   Ward's log names the reason when an app's sign-in is refused or breaks.
 - [Brief 22](briefs/done/22-the-console-says-when-a-list-did-not-load.md), The console says when a list did not load:
   a list that failed to load is no longer shown as an empty one.
-- [Brief 23](briefs/todo/23-the-audit-log-names-every-event.md), The audit log names every event: nine events that
+- [Brief 23](briefs/done/23-the-audit-log-names-every-event.md), The audit log names every event: nine events that
   showed as raw codes have a name, a weight and a place in the filter.
-- [Brief 24](briefs/todo/24-an-old-signing-key-stays-for-30-days.md), An old signing key stays for 30 days: the key
+- [Brief 24](briefs/done/24-an-old-signing-key-stays-for-30-days.md), An old signing key stays for 30 days: the key
   rotation advice covers signing out of Ward, and has a runbook.
 - [Brief 25](briefs/todo/25-expired-sessions-leave-the-database.md), Expired sessions leave the database: expired
   session and confirmation rows are deleted every ten minutes, as the docs say.
@@ -941,3 +941,10 @@ refusal's description is cut to 200 characters in the page and the log. Not depl
 Nine events showed as raw codes on the console's audit page and could not be filtered for, among them a change of an
 app's sign-in settings. Each has a name, a weight and a place in the filter now, and a test keeps the console in step
 with the API. Not deployed. See [the brief](briefs/done/23-the-audit-log-names-every-event.md).
+
+## [2026-12-22] done | Brief 24: an old signing key stays for 30 days
+
+Ward's advice after a key change said to remove the old key after 15 minutes, which would break "Sign out of Ward too"
+for every app session up to 30 days old. It says 30 days now, and the docs have a runbook for a planned change and for a
+leaked key. No key has been changed. Not deployed. See
+[the brief](briefs/done/24-an-old-signing-key-stays-for-30-days.md).

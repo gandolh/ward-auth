@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { chmod, mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/cookie.js";
 import { loadKeySet, previousSigningKeyPath, SigningKeyError } from "./keys.js";
 
 export interface GenerateSigningKeyResult {
@@ -28,7 +29,8 @@ export async function generateSigningKeyFile(
           `To ROTATE without signing anyone out:\n\n` +
           `    mv ${path} ${previousSigningKeyPath(path)}\n` +
           `    npm run keygen\n` +
-          `    # restart Ward; wait at least 15 minutes; then remove the .previous key\n\n` +
+          `    # restart Ward; wait at least ${REFRESH_TOKEN_TTL_SECONDS / 86_400} days; then remove the .previous key\n` +
+          `    # a leaked key is another case: remove it at once\n\n` +
           `If you really do mean to destroy this key, pass --force.`,
         { cause },
       );

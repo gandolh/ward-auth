@@ -89,6 +89,55 @@ OpenID Connect provider issues to an app.
 - Apps only ever see the public half, over the provider's `/oidc/jwks` (the
   same key as [`/.well-known/jwks.json`](/api/#public--no-credential)).
 
+### Changing the key
+
+The key is the file named by `WARD_SIGNING_KEY_PATH`: `/data/signing-key.pem` in
+the image. A second file beside it, `signing-key.previous.pem`, is the old key's
+slot: Ward signs with the first and accepts both. Ward reads them only when it
+starts.
+
+In the image, run the commands in the `ward-api` container
+(`docker compose exec ward-api sh`), in `/data`, and make the new key with
+`node /app/api/dist/tokens/keygen.js /data/signing-key.pem`. In a checkout, run
+them in the folder that holds the key, and make it with `npm run keygen`.
+
+**A planned change.** The old key stays for 30 days, as long as an app's session
+can live. Each app keeps the ID token of the sign-in for that long and shows it
+to Ward for "Sign out of Ward too".
+
+1. Back up `signing-key.pem`.
+2. Check that the slot is empty, then move the key into it:
+   `mv signing-key.pem signing-key.previous.pem`.
+3. Make the new key. It prints the new key's `kid`. Do not restart Ward between
+   steps 2 and 3: it does not start without a key.
+4. Restart Ward: `docker compose restart ward-api`.
+5. [Check the key in use](#check-the-key-in-use). Two keys are listed, and the
+   first has the `kid` from step 3.
+6. Back up the new key.
+7. After 30 days, `rm signing-key.previous.pem` and restart Ward. One key is
+   listed. Until then Ward warns about the second key at each start.
+
+**A leaked key.** The old key goes at once.
+
+1. `rm -f signing-key.pem signing-key.previous.pem`
+2. Make the new key, and restart Ward straight away.
+3. [Check the key in use](#check-the-key-in-use). Only the new `kid` is listed.
+4. Back up the new key.
+
+Nobody is signed out of an app, and Ward's own pages renew their sessions with
+the new key. "Sign out of Ward too" fails for a person until their next sign-in
+to that app. That is accepted.
+
+### Check the key in use
+
+In the `ward-api` container, or with a checkout's API running:
+
+```sh
+wget -qO- http://127.0.0.1:8791/.well-known/jwks.json
+```
+
+The first key listed is the one Ward signs with.
+
 ## The database
 
 `WARD_DB_PATH` holds accounts, credentials, sessions and grants.

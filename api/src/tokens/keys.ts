@@ -3,7 +3,8 @@ import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
 import { basename, dirname, extname, join } from "node:path";
 import { calculateJwkThumbprint } from "jose";
 import type { JSONWebKeySet, JWK } from "jose";
-import { ACCESS_TOKEN_ALG, ACCESS_TOKEN_TTL_SECONDS, SIGNING_KEY_CURVE } from "./claims.js";
+import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/cookie.js";
+import { ACCESS_TOKEN_ALG, SIGNING_KEY_CURVE } from "./claims.js";
 
 export class SigningKeyError extends Error {
   override readonly name = "SigningKeyError";
@@ -190,9 +191,10 @@ export async function loadKeySet(currentPath: string): Promise<WardKeySet> {
         `${previous.kid}). It is published in the JWKS and every verifier in the estate ` +
         `accepts tokens signed by it — a key is trusted here because of its filename and ` +
         `nothing else. This is correct only during a rotation. Empty the slot once the ` +
-        `rotation is complete: ${ACCESS_TOKEN_TTL_SECONDS / 60} minutes after the switchover ` +
-        `no unexpired token was signed by it, so \`rm ${previousPath}\` and restart. Leaving ` +
-        `it in place means permanently trusting two keys.`,
+        `rotation is complete: ${REFRESH_TOKEN_TTL_SECONDS / 86_400} days after the switchover ` +
+        `no app session still holds an ID token it signed, so \`rm ${previousPath}\` and ` +
+        `restart. A leaked key is removed at once. Leaving it in place means permanently ` +
+        `trusting two keys.`,
     );
   }
 

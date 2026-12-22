@@ -55,3 +55,14 @@ All settled. None is open.
 - Neither text says 15 minutes, and the warning's number comes from the constant.
 - The runbook's commands name files that `keygen` and `keys.ts` really use.
 - `npm run check` exits 0. Deploy step: `ward` with its next change, the owner's.
+
+## Outcome
+
+Done 2026-12-22, in the commit ending in "(brief 24)". Not deployed.
+
+- The keygen refusal and the start-up warning say 30 days, taken from `REFRESH_TOKEN_TTL_SECONDS`, and that a leaked
+  key is removed at once.
+- The runbook for both cases is in the docs site's configuration page, under "The signing key". The item is off the
+  deferred list.
+- Two new tests, each seen to fail: the old key offered to the provider ends the session, and the owner check on an ID
+  token. Two existing assertions of the warning's and the refusal's text now expect 30 days.

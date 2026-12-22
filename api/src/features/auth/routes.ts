@@ -6,7 +6,7 @@ import { z } from "zod";
 import { recordAudit } from "../../db/audit-log.js";
 import { errorReply, lockedOutReply } from "../../lib/replies.js";
 import { getDb } from "../../db/connection.js";
-import { findUserByUsername, foldUsername } from "../../db/users.js";
+import { findUserBySubject, findUserByUsername, foldUsername } from "../../db/users.js";
 import { mintAccessToken } from "../../tokens/service.js";
 import {
   ACCESS_COOKIE_NAME,
@@ -24,6 +24,7 @@ import {
   refreshCookieMaxAge,
   rotateRefreshToken,
   sessionForRefreshToken,
+  type IssuedRefreshToken,
 } from "../../auth/refresh.js";
 import { sameOrigin } from "../../auth/same-origin.js";
 import { newFamilyId } from "../../db/refresh-tokens.js";
@@ -96,8 +97,10 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
       const ok =
         user === undefined ? await spendDummyHash(password) : await verifyPassword(password, user.password_hash);
 
-      if (user === undefined || !ok) {
+      const refuse = (reason: "invalid_credentials" | "account_disabled") => {
         attempt.fail(account);
+        if (reason === "account_disabled") return reply.code(403).send({ error: reason });
+
         if (user !== undefined) {
           recordAudit(db, {
             actorKind: "account",
@@ -109,29 +112,36 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
             detail: { ip: address },
           });
         }
-        return reply.code(401).send({ error: "invalid_credentials" });
-      }
+        return reply.code(401).send({ error: reason });
+      };
 
-      if (user.disabled_at !== null) {
-        attempt.fail(account);
-        return reply.code(403).send({ error: "account_disabled" });
-      }
-
-      attempt.succeed(account);
+      if (user === undefined || !ok) return refuse("invalid_credentials");
+      if (user.disabled_at !== null) return refuse("account_disabled");
 
       const familyId = newFamilyId();
       const access = await mintAccessToken(user.subject, familyId);
-      const issued = issueRefreshToken(db, user.subject, { familyId });
 
-      recordAudit(db, {
-        actorKind: "account",
-        actorSubject: user.subject,
-        actorLabel: user.username,
-        action: "session.login",
-        targetKind: "session",
-        targetId: issued.row.family_id,
-        detail: { jti: access.jti, ip: address },
-      });
+      // The password check and the signature take time, so the account is read again in the step that opens the session.
+      const issued = db.transaction((): IssuedRefreshToken | "invalid_credentials" | "account_disabled" => {
+        const current = findUserBySubject(db, user.subject);
+        if (current?.password_hash !== user.password_hash) return "invalid_credentials";
+        if (current.disabled_at !== null) return "account_disabled";
+
+        const opened = issueRefreshToken(db, user.subject, { familyId });
+        recordAudit(db, {
+          actorKind: "account",
+          actorSubject: user.subject,
+          actorLabel: user.username,
+          action: "session.login",
+          targetKind: "session",
+          targetId: familyId,
+          detail: { jti: access.jti, ip: address },
+        });
+        return opened;
+      })();
+      if (typeof issued === "string") return refuse(issued);
+
+      attempt.succeed(account);
 
       setSessionCookies(reply, {
         accessToken: access.token,
@@ -139,7 +149,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
         secure,
       });
 
-      request.log.info({ subject: user.subject, jti: access.jti, family: issued.row.family_id }, "login succeeded");
+      request.log.info({ subject: user.subject, jti: access.jti, family: familyId }, "login succeeded");
 
       return reply.code(200).send({
         subject: user.subject,

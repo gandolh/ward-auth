@@ -81,9 +81,9 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 - **The API's own pages** (2026-11-19, not deployed). The OIDC error, signed-out and
   expired pages and the email confirmation page share one shell that reads the
   saved Light / Dark / System choice before the first paint.
-- **A checked model of the refresh tokens** (2026-12-22, nothing to deploy).
-  [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md) tries every order of a refresh, a sign-out and the
-  console's endings; `check:conventions` fails when that code changes under it (house-style 1.11.0). It found two faults
+- **A checked model of the refresh tokens** (2026-12-22). [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md)
+  tries every order of a refresh, a sign-out, a sign-in, a password change and the console's endings;
+  `check:conventions` fails when that code changes under it (house-style 1.11.0). It found two faults
   in the account page, fixed the same day (not deployed): the tabs of one browser now take turns when they refresh. The page's
   two buttons also keep working after 15 minutes: a refused call renews the session and goes again. Back from an app now lands on "This sign-in is over" instead of a
   dead button (not deployed). A failed sign-in with Ward now says why in Ward's log (not deployed). The console says when a list did not load instead of showing it as empty (not

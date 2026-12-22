@@ -47,6 +47,12 @@ interface Caller {
   familyId: string;
 }
 
+interface PasswordChange {
+  sessionsRevoked: number;
+  refreshToken: string;
+  refreshExpiresAt: string;
+}
+
 const passwordSchema = {
   200: z.object({
     subject: z.string(),
@@ -123,10 +129,11 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
         return reply.code(400).send({ error: "invalid_request" });
       }
 
-      const ok = await verifyPassword(body.data.currentPassword, caller.row.password_hash);
-      if (!ok) {
+      const db = await database();
+
+      const wrongPassword = () => {
         attempt.fail(target.account);
-        recordAudit(await database(), {
+        recordAudit(db, {
           actorKind: "account",
           actorSubject: caller.row.subject,
           actorLabel: caller.row.username,
@@ -136,29 +143,37 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
           detail: { ip: target.address, session: caller.familyId },
         });
         return reply.code(401).send({ error: "invalid_credentials" });
-      }
+      };
 
-      attempt.succeed(target.account);
+      const ok = await verifyPassword(body.data.currentPassword, caller.row.password_hash);
+      if (!ok) return wrongPassword();
 
       let passwordHash: string;
       try {
         passwordHash = await hashPassword(body.data.newPassword);
       } catch (error) {
         if (error instanceof PasswordPolicyError) {
+          attempt.succeed(target.account);
           return reply.code(400).send({ error: error.code });
         }
         throw error;
       }
 
-      const db = await database();
-
       const familyId = newFamilyId();
       const access = await mintAccessToken(caller.row.subject, familyId);
 
-      const result = db.transaction((): { sessionsRevoked: number; refreshToken: string; refreshExpiresAt: string } => {
-        setPasswordHash(db, caller.row.subject, passwordHash);
+      // The checks above take time, so the account and the caller's session are read again in the step that writes.
+      const result = db.transaction((): PasswordChange | "invalid_credentials" | "unauthorized" => {
+        const current = findUserBySubject(db, caller.row.subject);
+        if (current === undefined) return "unauthorized";
+        if (current.password_hash !== caller.row.password_hash || current.disabled_at !== null) {
+          return "invalid_credentials";
+        }
 
         const families = new Set(listLiveTokensForSubject(db, caller.row.subject).map((row) => row.family_id));
+        if (!families.has(caller.familyId)) return "unauthorized";
+
+        setPasswordHash(db, caller.row.subject, passwordHash);
         revokeAllForSubject(db, caller.row.subject, "admin");
 
         const issued = issueRefreshToken(db, caller.row.subject, { familyId });
@@ -184,6 +199,10 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountRoutesOptions> = async 
           refreshExpiresAt: issued.row.expires_at,
         };
       })();
+      if (result === "invalid_credentials") return wrongPassword();
+      if (result === "unauthorized") return unauthorized(reply);
+
+      attempt.succeed(target.account);
 
       for (const cookie of sessionCookies({
         accessToken: access.token,

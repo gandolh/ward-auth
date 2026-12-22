@@ -1,12 +1,14 @@
 ---
 name: verify-sessions
-description: Model-checks a Ward session's refresh tokens, so that a session that ended stays ended and a tab that is still signed in says so. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, the console's disable, or the account page's readSession, and when check-models.mjs says verify-sessions failed.
+description: Model-checks a Ward session's refresh tokens and the sign-ins and password changes that open one, so that a session that ended stays ended, a new password stays the password, and a tab that is still signed in says so. Use before and after a change to rotateRefreshToken, endSession, the revoke functions, POST /refresh, POST /login, POST /account/password, the console's disable or password change, or the account page's readSession, and when check-models.mjs says verify-sessions failed.
 ---
 
 # Verify the refresh tokens of a session
 
-A small TLA+ model of the code, checked by TLC in every order the steps can happen, and a replay of its paths on the
-real code. A session is a row of refresh tokens, each used once and replaced by the next.
+Two small TLA+ models of the code, checked by TLC in every order the steps can happen, and a replay of their paths on
+the real code. A session is a row of refresh tokens, each used once and replaced by the next. `Sessions.tla` follows
+the tokens of open sessions. `SignIns.tla` follows a sign-in and a password change, which wait for the password check
+while something else happens to the account.
 
 | Rule in `Sessions.tla` | The harm when it breaks |
 |---|---|
@@ -16,6 +18,13 @@ real code. A session is a row of refresh tokens, each used once and replaced by 
 | `ALateSpentTokenEndsItsSession`: a spent token that is shown after the ten seconds ends its session | A copied token raises no alarm |
 | `ATabThatLostStaysSignedIn`: a tab says "You're signed out" only when the session is over | You type your password for nothing |
 | `NoTabEndsTheSessionInTheTenSeconds`: a tab's own refresh never ends a session whose newest token is that young | You are signed out in every tab and every app |
+
+| Rule in `SignIns.tla` | The harm when it breaks |
+|---|---|
+| `NoSessionFromAnOldPassword`: every live session was opened with the password of now | You change a password because somebody knows it, and they stay signed in |
+| `NoSessionFromBeforeADisable`: a sign-in begun before a disable opens no session | You enable an account again, and an old sign-in is in it |
+| `ANewPasswordIsNotUndone`: a change that proved an older password replaces no newer one | Somebody who knows the old password takes the account back |
+| `AnEndedSessionOpensNoOther`: a password change from a session that ended changes nothing | A device you signed out gets a new session and signs you out |
 
 ## What it found
 
@@ -42,6 +51,15 @@ that waited more than five seconds for its turn asks `/session` and spends no to
 
 `Sessions.one-by-one.cfg` holds for all six with three tabs of one browser.
 
+`SignIns.today.cfg` holds for all four of its rules: `POST /login` and `POST /account/password` read the account again
+in the transaction that writes, and the change also looks whether its own session is still live. Four configs leave a
+part of that out, and each breaks one rule:
+
+- `SignIns.sign-in-trusts-its-read.cfg` and `SignIns.sign-in-misses-a-disable.cfg`: a sign-in that opens its session on
+  the row it read before the password check.
+- `SignIns.change-trusts-its-read.cfg`: a password change that writes on the row it read before.
+- `SignIns.change-forgets-its-session.cfg`: a password change that reads the account again, and not its session.
+
 ## Run it
 
 ```sh
@@ -49,8 +67,9 @@ node vendor/house-style/bin/check-models.mjs run verify-sessions
 npx vitest run replay
 ```
 
-The first needs Java 11 or later and takes about half a minute. The second runs `api/src/auth/sessions.replay.test.ts` on
-the real routes and `ui/src/lib/session.replay.test.ts` on the page's code. A test that is expected to fail (`it.fails`)
+The first needs Java 11 or later and takes about a minute. The second runs `api/src/auth/sessions.replay.test.ts` and
+`api/src/auth/ended-session-change.replay.test.ts` on the real routes and `ui/src/lib/session.replay.test.ts` on the
+page's code. A test that is expected to fail (`it.fails`)
 names the rule its bug breaks. It turns red once the bug is gone.
 
 ## When you change the code
@@ -71,5 +90,7 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - Time is two events: ten seconds pass, fifteen minutes pass. The second one never happens in the middle of a request.
 - Left out: an answer that gets lost, a tab closed during its refresh, two refresh cookies in one request, the 30-day
   limit, and two refreshes in the same millisecond.
-- Also left out: a password change, which moves the browser to a new session.
+- `SignIns.tla` has two sign-ins, two password changes and three things an admin does. Its sessions have no tokens, and
+  a password change moves the browser to a new session. "Sign out my other devices" is `AdminEndsAll`.
+- Left out of `SignIns.tla`: an account that is deleted, and one whose username changes.
 - Also left out: a browser without Web Locks, or one that refuses the lock. Its tabs read out of turn, so both broken rules can happen to them.

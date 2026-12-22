@@ -971,3 +971,10 @@ used confirmation link has one true text, and hyphenated names stay whole in the
 server changed too, so it needs `node cli.ts ward all`. See
 [brief 25](briefs/done/25-expired-sessions-leave-the-database.md) and
 [brief 26](briefs/done/26-the-consoles-tables-keep-words-whole.md).
+
+## [2026-12-22] fix | A sign-in and a password change read the account in the step that writes
+
+`POST /login` stores its refresh token and its audit row in one transaction, which reads the account again. The
+account's own password change does the same, and it needs its own session to be live there. The answers are the ones a
+wrong password, a disabled account and a signed-out caller get. The `verify-sessions` skill has a second model,
+`SignIns.tla`, and a replay on the real routes. Not deployed; it needs `node cli.ts ward all`.

@@ -1002,3 +1002,10 @@ is as it was. A sign-in, a sign-out, a password change and a refresh take turns 
 `verify-sessions` skill has a fourth model, `SecondSignIn.tla`. Not deployed. The server goes before the page, which
 posts to an address an older server answers with a 404: `node cli.ts ward server`, then `node cli.ts ward deploy`, then
 `node cli.ts ward-docs deploy`.
+
+## [2026-12-23] todo | Briefs 27 and 28: a sign-up page and a sign-out that say only what is so
+
+From three answers of the owner and a review. 27: a confirmation email is named only when one was sent, and ș, ț and ă
+come in Ward's own font. 28: a sign-in, a sign-out and a password change wait 15 seconds for their turn, and a sign-out
+without an answer says that you may still be signed in. The `verify-sessions` models ran again after a changed comment in
+`ui/src/lib/session.ts`; every run gave its recorded result.

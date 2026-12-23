@@ -103,7 +103,7 @@ export function readSession(): Promise<Session> {
 }
 
 // The access cookie lasts 15 minutes and the page can stay open for longer, so a refused call reads the session once
-// and goes again. Ward answers `unauthorized` before it reads the body or counts an attempt.
+// and goes again. Nothing is written when Ward answers `unauthorized`, so the same call may leave twice.
 export async function withSession<T>(send: () => Promise<T>): Promise<T> {
   try {
     return await send();

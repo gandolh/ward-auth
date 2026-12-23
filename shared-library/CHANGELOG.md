@@ -9,8 +9,8 @@ Schema changes are migrations the library applies itself on
 
 ## 1.4.0 — 2026-12-22
 
-`isPublic` gets the matched route's pattern, and four answers hold when
-something else happens at the same moment. One method and one type are added.
+`isPublic` gets the matched route's pattern, and signing in is one call. One
+method and one type are added.
 No route, cookie, error body or migration changes, and nothing an app calls
 today changes its shape.
 

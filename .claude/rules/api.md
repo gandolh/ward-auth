@@ -49,8 +49,8 @@ paths:
   applies `WARD_TRUSTED_PROXIES` to the forwarded address; never from
   `request.ip`. `trustProxy` stays unset.
 - `server.ts` sets `keepAliveTimeout` (125 s) and nothing else: no
-  `connectionTimeout` or `requestTimeout`, because the mail transport sets no
-  limit of its own.
+  `connectionTimeout` or `requestTimeout`. The mail transport ends itself
+  (`SMTP_TIME_LIMITS` in `mail/transport.ts`).
 - The OIDC provider is mounted through `oidc/routes.ts` and nothing else.
 - Tests drive `buildApp()` over `inject()`, or one feature on
   `testing/fastify.ts`'s `testFastify()`; nothing listens on a port.

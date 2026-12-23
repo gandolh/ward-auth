@@ -48,8 +48,9 @@ console, and `ward-auth`, the library apps vendor. Read
 - **No secrets.** Never write a password, token or key into the corpus or
   the repo. Name a secret by its variable, never by its value.
 - **No CI.** No GitHub Actions, runners or other GitHub-specific automation.
-- Deploys are owner steps: `node cli.ts ward deploy`, from the vps-deploy
-  checkout.
+- Deploys are owner steps, from the vps-deploy checkout: `node cli.ts ward
+  deploy` ships the pages alone, `ward server` the server. When a page needs a
+  new server address, the server goes first; `ward all` sends the pages first.
 
 ## brief-board
 

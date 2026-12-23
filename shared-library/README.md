@@ -209,6 +209,10 @@ app.delete("/items/:id", { preHandler: requireRole("admin") }, deleteItem);
   isPublic: (_request, path) => !path.startsWith("/api/"),
   ```
 
+  A catch-all route hides the address: `path` is `/*` for everything it
+  catches, an unknown API address too. Make one public only when all it can
+  send is public.
+
 - A guarded request without a live session gets
   `401 { "error": "unauthorized", "reason"?: <code> }`.
 - `request.auth` is `{ user: { id, username, role, hasPassword }, session: {

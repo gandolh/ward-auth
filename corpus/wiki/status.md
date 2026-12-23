@@ -1,5 +1,5 @@
 ---
-summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.3.0 (2026-12-21) and which version each app vendors; the owner's next steps and known gaps.
+summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.4.0 (2026-12-22) and which version each app vendors; the owner's next steps and known gaps.
 updated: 2026-12-23
 ---
 

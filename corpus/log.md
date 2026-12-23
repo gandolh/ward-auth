@@ -968,7 +968,7 @@ A sign-up, a sign-out, a password change and a console change that get no answer
 happened, and a sign-out that fails keeps the page. The console's calls give up after ten seconds, and its lists load
 again after a change with no answer. Sending mail gives up on a silent server in under eight seconds. The expired or
 used confirmation link has one true text, and hyphenated names stay whole in the console's tables. Not deployed; the
-server changed too, so it needs `node cli.ts ward all`. See
+server changed too: `ward server`, then `ward deploy`. See
 [brief 25](briefs/done/25-expired-sessions-leave-the-database.md) and
 [brief 26](briefs/done/26-the-consoles-tables-keep-words-whole.md).
 
@@ -977,7 +977,7 @@ server changed too, so it needs `node cli.ts ward all`. See
 `POST /login` stores its refresh token and its audit row in one transaction, which reads the account again. The
 account's own password change does the same, and it needs its own session to be live there. The answers are the ones a
 wrong password, a disabled account and a signed-out caller get. The `verify-sessions` skill has a second model,
-`SignIns.tla`, and a replay on the real routes. Not deployed; it needs `node cli.ts ward all`.
+`SignIns.tla`, and a replay on the real routes. Not deployed: `ward server`, then `ward deploy`.
 
 ## [2026-12-22] done | ward-auth 1.4.0
 
@@ -991,7 +991,7 @@ cookie or error body changes. The libraries repository's copy is 1.4.0 too. Apps
 
 After a sign-out that Ward didn't answer, the account page says "You're still signed in here" and the console "The
 console is still open", and the button works again. Both buttons are tested with a 204, a 401, a 502 and no answer. Not
-deployed; it goes with `node cli.ts ward all`.
+deployed: `ward server`, then `ward deploy`.
 
 ## [2026-12-23] change | A sign-in takes the place of the session the browser had
 

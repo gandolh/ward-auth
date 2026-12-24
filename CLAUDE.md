@@ -32,9 +32,10 @@ console, and `ward-auth`, the library apps vendor. Read
   local Docker is a third, 8792 (`infrastructure/local/README.md`).
 - `.env` sits at the repo root, not in `api/`, and `api/src/config.ts` is the
   only reader of it.
-- The image builds `api/` only: `ui/` is not in it, and its deps stage copies
-  only `tsconfig.base.json` from the root, which is why that file holds the
-  house flags itself.
+- The image builds `api/` only: `ui/` is not in it. Its deps stage copies
+  `tsconfig.base.json` but not `vendor/house-style/`, which is why that file
+  holds the house flags itself. From `vendor/` both install stages copy
+  `domutils-compat` alone: the lockfile links `domutils` to that folder.
 - `docs/` is a workspace without `"type": "module"`, a Docusaurus site with
   its own ranges, outside lint, format and knip; `typecheck` still checks it.
 - `shared-library/` is what apps copy, as a built bundle with its comments.

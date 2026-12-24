@@ -1025,3 +1025,8 @@ nothing is sent and the page says that it didn't work. A sign-out with no answer
 and the console's that it may still be open. Every run of the `verify-sessions` models gave its recorded result. No
 route, cookie or token changes. Not deployed: `ward deploy`. See
 [the brief](briefs/done/28-a-sign-out-waits-fifteen-seconds-for-its-turn.md).
+
+## [2026-12-24] todo | What the sign-up mail and turn-limit briefs left
+
+Five things the builder of briefs 27 and 28 saw and did not change, the docs site's own deploy first, and what those
+briefs did not try. [Todo](todos/what-the-sign-up-mail-and-turn-limit-briefs-left.md).

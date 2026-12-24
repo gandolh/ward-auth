@@ -1017,3 +1017,11 @@ folder promises no email. The email field's hint and the account page's notice a
 ș, ț or ă loads the second file of Albert Sans, and other pages don't. No field, status code or audit event changes. Not
 deployed: `ward server`, then `ward deploy`, in either order. See
 [the brief](briefs/done/27-a-confirmation-email-is-named-only-when-one-was-sent.md).
+
+## [2026-12-24] done | Brief 28: a sign-out waits 15 seconds for its turn, and a page says only what it knows
+
+A sign-in, a sign-out and a password change wait at most 15 seconds for the other tabs of their browser. After that
+nothing is sent and the page says that it didn't work. A sign-out with no answer says that you may still be signed in,
+and the console's that it may still be open. Every run of the `verify-sessions` models gave its recorded result. No
+route, cookie or token changes. Not deployed: `ward deploy`. See
+[the brief](briefs/done/28-a-sign-out-waits-fifteen-seconds-for-its-turn.md).

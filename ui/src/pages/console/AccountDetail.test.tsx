@@ -93,7 +93,7 @@ describe("a console sign-out", () => {
   it("that gets no answer keeps the console open and says so", async () => {
     signOut(() => Promise.reject(new TypeError("Failed to fetch")));
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
-    expect(await screen.findByRole("heading", { name: "Not signed out" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sign-out not confirmed" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 

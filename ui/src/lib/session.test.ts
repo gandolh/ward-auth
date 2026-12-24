@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { changeOwnPassword, revokeOtherSessions } from "./api.js";
-import { readSession, signIn, withSession } from "./session.js";
+import { changePassword, readSession, signIn, signOut, withSession } from "./session.js";
 import { holdTheTurn } from "./test-support.js";
 
 /** Ward as the page sees it, with the access cookie already run out. */
@@ -180,5 +180,59 @@ describe("signIn, one of the requests that write the cookie", () => {
     const outcomes = await Promise.allSettled([signIn("alice", "a-password"), signIn("alice", "a-password")]);
     expect(outcomes.map((outcome) => outcome.status)).toEqual(["rejected", "rejected"]);
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe("a request whose turn doesn't come", () => {
+  /** Runs out every time limit up to `passed` milliseconds, so that no test waits for one. */
+  function ownClock(): (passed: number) => void {
+    const limits: { ms: number; end: AbortController }[] = [];
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const end = new AbortController();
+      limits.push({ ms, end });
+      return end.signal;
+    });
+    return (passed) => {
+      for (const { ms, end } of limits) if (ms <= passed) end.abort(new DOMException("timed out", "TimeoutError"));
+    };
+  }
+
+  /** Long enough for a request that waits for nothing to have left. */
+  const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it.each([
+    ["a sign-in", () => signIn("alice", "a-password")],
+    ["a sign-out", () => signOut()],
+    ["a password change", () => changePassword("a-password", "a-new-password")],
+  ])("%s waits 15 seconds, says so, and is never sent", async (_, send) => {
+    const server = ward();
+    const runOut = ownClock();
+    const letGo = await holdTheTurn();
+    const failed = vi.fn();
+    const settled = send().catch(failed);
+
+    runOut(14_999);
+    await aMoment();
+    expect(failed).not.toHaveBeenCalled();
+
+    runOut(15_000);
+    await settled;
+    expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "TimeoutError" }));
+
+    await letGo();
+    await aMoment();
+    expect(server.calls).toEqual([]);
+  });
+
+  it("gives a password change that goes twice 15 seconds each time", async () => {
+    const server = ward();
+    const runOut = ownClock();
+    const answer = fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      if (url === "/ward-api/refresh") runOut(15_000);
+      return answer(url, init);
+    });
+    await expect(changePassword("a-password", "a-new-password")).rejects.toMatchObject({ code: "invalid_credentials" });
+    expect(server.count("/account/password")).toBe(2);
   });
 });

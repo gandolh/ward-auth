@@ -85,3 +85,17 @@ All settled. None is open.
   tab and press again: the sign-in page opens.
 - A screenshot of both alerts at 390x844, account page and console.
 - `npm run check` exits 0. Deploy step, the owner's: `ward deploy`.
+
+## Outcome
+
+Done 2026-12-24, in the commit ending in "(brief 28)". Not deployed: `ward deploy`.
+
+- "Sign in", "Sign out" and "Change password" wait 15 seconds at most for their turn (`TURN_TIMEOUT_MS`,
+  `ui/src/lib/session.ts`). When the turn doesn't come, nothing is sent, also not later when the other tab lets go, and
+  the page says that it didn't work. The next press goes through once the turn is free.
+- The longest wait of a sign-in and a sign-out goes from 90 seconds to 25. A password change can go twice, with a renewal
+  of the session in between, and each time has its own 15 seconds, so it can take longer when Ward hardly answers.
+- After a sign-out with no answer the account page says "You may still be signed in here." and the console "The console
+  may still be open.", under the title "Sign-out not confirmed".
+- `verify-sessions`: every run gave its recorded result. No model changed.
+- `ui/src/pages/console/AccountDetail.test.tsx` held the console's old title too, and holds the new one.

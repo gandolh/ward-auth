@@ -50,7 +50,7 @@ describe("the console's first check", () => {
 });
 
 describe("the console's sign-out", () => {
-  const FAILED = "The console is still open. Ward didn’t answer. Try again in a moment.";
+  const FAILED = "The console may still be open. Ward didn’t answer. Try again in a moment.";
   const offline = () => Promise.reject(new TypeError("offline"));
   const gone = () => Promise.resolve(new Response(null, { status: 204 }));
 
@@ -90,7 +90,9 @@ describe("the console's sign-out", () => {
     const { whenSigningOut } = await openSignedIn();
     whenSigningOut(reply);
     press();
-    expect((await screen.findByRole("alert")).textContent).toContain(FAILED);
+    const alert = (await screen.findByRole("alert")).textContent;
+    expect(alert).toContain("Sign-out not confirmed");
+    expect(alert).toContain(FAILED);
     expect(screen.getByRole("navigation", { name: "Console sections" })).toBeTruthy();
     expect(screen.queryByText("Signed out of the console.")).toBeNull();
 
@@ -109,6 +111,6 @@ describe("the console's sign-out", () => {
     press();
     expect(await form()).toBeTruthy();
     expect(screen.getByText("Signed out of the console.")).toBeTruthy();
-    expect(screen.queryByText(/still open/)).toBeNull();
+    expect(screen.queryByText(/may still be open/)).toBeNull();
   });
 });

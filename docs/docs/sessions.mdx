@@ -61,7 +61,9 @@ A sign-in, a sign-out, a password change and a refresh all write the refresh
 cookie, so Ward's pages send them one at a time. The tabs of a browser share a
 [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) for
 that, and each request leaves with the cookie the one before it left behind. A
-browser without Web Locks sends them without waiting.
+browser without Web Locks sends them without waiting. A sign-in, a sign-out or
+a password change that waited 15 seconds for its turn is not sent, and the page
+says so.
 
 ## Rotation, and the stolen-cookie alarm
 

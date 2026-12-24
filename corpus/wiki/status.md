@@ -85,7 +85,7 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
   tries every order of a refresh, a sign-out, a sign-in, a password change and the console's endings;
   `check:conventions` fails when that code changes under it (house-style 1.11.0). It found two faults
   in the account page, fixed the same day (not deployed): the tabs of one browser take turns when they refresh, and since 2026-12-23
-  also when they sign in, sign out or change the password. A sign-in takes the place of the session the browser had. The page's
+  also when they sign in, sign out or change the password, which wait 15 seconds at most since 2026-12-24 (not deployed). A sign-in takes the place of the session the browser had. The page's
   two buttons also keep working after 15 minutes: a refused call renews the session and goes again. Back from an app now lands on "This sign-in is over" instead of a
   dead button (not deployed). A failed sign-in with Ward now says why in Ward's log (not deployed). The console says when a list did not load instead of showing it as empty (not
   deployed). The main flows are drawn

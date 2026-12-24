@@ -26,7 +26,7 @@ _2026-09-01, grilled Q6/Q10_ — Three parts, and each one exists for a reason:
 - **Checked in every order** (2026-12-22) by [verify-sessions](../../.claude/skills/verify-sessions/SKILL.md): a refresh
   under way brings no ended session back, and a session has one usable token at most. The tabs of one browser take
   turns (a Web Lock) with the requests that write the refresh cookie: a refresh, a sign-in, a sign-out and a password
-  change. A page that waited five seconds to read its session asks `GET /session` only and spends no token.
+  change. A page that waited five seconds to read its session asks `GET /session` only and spends no token. A sign-in, a sign-out or a password change that waited 15 seconds is not sent (2026-12-24).
 - **A sign-in takes the place of the browser's session** (2026-12-23), also when it is the same person. Ward's page posts
   to `/refresh/login`, where the browser sends the refresh cookie, and Ward ends that family in the transaction that
   opens the new one. **Rejected: a sign-out before the sign-in, from the page.** A mistyped password would end a good

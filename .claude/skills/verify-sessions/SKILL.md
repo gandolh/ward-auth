@@ -119,6 +119,8 @@ names the rule its bug breaks. It turns red once the bug is gone.
 - `SecondSignIn.tla` has six requests from two tabs, all inside the ten seconds. A refused sign-in writes nothing and
   isn't in it. A request that runs into its time limit isn't either: the browser drops its answer, so a session it opened
   was never used.
+- `SecondSignIn.tla` has no step for a request whose turn doesn't come in 15 seconds: it is never sent, so it writes no
+  cookie.
 - Left out of `SignIns.tla`: an account that is deleted, and one whose username changes.
 - Also left out: a browser without Web Locks, one that refuses the lock, and one that takes it away from a page it
   suspends. Requests can overlap there, so `ATabThatLostStaysSignedIn`, `NoTabEndsTheSessionInTheTenSeconds` and

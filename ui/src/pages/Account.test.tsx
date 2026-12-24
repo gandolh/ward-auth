@@ -48,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function open(): Promise<void> {
@@ -127,7 +128,7 @@ describe("a sign-out", () => {
     return replace;
   };
 
-  const FAILED = "You're still signed in here. Ward didn't answer. Try again in a moment.";
+  const FAILED = "You may still be signed in here. Ward didn't answer. Try again in a moment.";
   const goesToTheSignInPage = (replace: ReturnType<typeof leave>) =>
     vi.waitFor(() => {
       expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/login/));
@@ -172,6 +173,26 @@ describe("a sign-out", () => {
     await letGo();
     await goesToTheSignInPage(replace);
     expect(sent("/refresh/logout")).toBe(1);
+  });
+
+  it("whose turn doesn't come sends nothing and says so, and the next press signs out", async () => {
+    await open();
+    const replace = leave();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms / 100));
+    const letGo = await holdTheTurn();
+    press("Sign out");
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByText("Sign out", { selector: "button" }).hasAttribute("disabled")).toBe(false);
+
+    await letGo();
+    await aMoment();
+    expect(sent("/refresh/logout")).toBe(0);
+    press("Sign out");
+    await goesToTheSignInPage(replace);
+    expect(sent("/refresh/logout")).toBe(1);
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 });
 

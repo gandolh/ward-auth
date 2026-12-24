@@ -1054,5 +1054,12 @@ deploy carries the lockfile. See [the brief](briefs/done/29-the-docs-build-takes
 
 With `domutils` gone the audit names one advisory, moderate, in 45 entries: GHSA-67xj-gfww-g738 on
 `postcss-selector-parser` below 7.1.8. This repo pins 7.1.7 under `overrides`.
-[Brief 30](briefs/todo/30-postcss-selector-parser-moves-to-7-1-8.md) moves the pin one patch up and compares the
+[Brief 30](briefs/done/30-postcss-selector-parser-moves-to-7-1-8.md) moves the pin one patch up and compares the
 built CSS.
+
+## [2026-12-24] done | Brief 30: `postcss-selector-parser` moves to 7.1.8
+
+The pin under `overrides` goes from 7.1.7 to 7.1.8, and both audits go from 45 moderate entries to 0. The built files
+of the web app (11) and of the docs site (80) are the same byte for byte. Only the docs build uses the package.
+Nothing deploys on its own: the next docs deploy carries the lockfile. See
+[the brief](briefs/done/30-postcss-selector-parser-moves-to-7-1-8.md).

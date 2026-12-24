@@ -49,6 +49,10 @@ built, unminified library in `shared-library/`. Each app copies it into
   own ([status.md](./status.md) lists them).
 - `docs/`: the Docusaurus site at `/ward/docs`, and `docs/cutover-oidc.md`, the
   owner's runbook for taking the redesign to production (done 2026-10-13).
+  Packages under its build that need a fixed release are pinned under
+  `overrides` in the root `package.json`, `postcss-selector-parser` at 7.1.8
+  since 2026-12-24. After a new pin, `npm update <package>` moves the lockfile;
+  `npm install` alone keeps the old version.
 
 The deploy lives in vps-deploy (`stacks/ward.ts` and each app's stack).
 Production has run the OIDC flow since the owner's cutover on 2026-10-13.

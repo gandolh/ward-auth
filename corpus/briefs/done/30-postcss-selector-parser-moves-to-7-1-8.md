@@ -54,3 +54,20 @@ All settled. None is open.
 - The web app's built files and the docs' built files are the same, or each difference is named with its reason and
   no selector changed.
 - `npm run check` exits 0. Nothing deploys on its own.
+
+## Outcome
+
+Done 2026-12-24, in the commit ending in "(brief 30)". It has no deploy of its own: the next `ward-docs deploy`
+carries the new lockfile.
+
+- `npm install` alone left 7.1.7 in the lockfile; `npm update postcss-selector-parser` moved it. The lockfile changed
+  in that one entry: the version, its address and checksum, and the `cssesc` dependency, which 7.1.8 replaces with a
+  copy of its own. `cssesc` stays for another package.
+- Both audits, with and without dev packages, go from 45 moderate entries to 0.
+- `npm ls postcss-selector-parser` shows one copy, 7.1.8. `npm ls domutils` prints what it printed before, every user
+  on `./vendor/domutils-compat`.
+- From a clean `npm ci` each time, the web app's 11 built files and the docs' 80 are the same byte for byte, so no
+  CSS file had a difference to read.
+- Every user of the package sits under the docs workspace. The web app's build doesn't use it, against what the
+  Context says, so its build could not have changed. The docs build does: a traced run of it parsed 984 selectors with
+  7.1.8, through `css-loader` and `postcss-preset-env`. `cssnano` is installed and didn't load the package.

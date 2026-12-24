@@ -1068,3 +1068,22 @@ Nothing deploys on its own: the next docs deploy carries the lockfile. See
 
 `npm run docs` leaves `docs/static/diagrams/login-sequence.html` modified on every run; two builders put it back by
 hand. [The todo](todos/the-docs-build-rewrites-a-committed-diagram.md).
+
+## [2026-12-24] todo | Briefs 31 to 35 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-24 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Brief 31](briefs/todo/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md), The committed login
+  diagram is the one the docs build makes: the committed login-sequence diagram is the generator's own output, so a
+  docs build leaves git clean
+- [Brief 32](briefs/todo/32-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2: hast-util-raw
+  moves to 9.2.2, which reads raw HTML with the forced parse5 8.
+- [Brief 33](briefs/blocked/33-a-sign-out-that-was-never-sent-says-what-is-true.md), waits for its drawing, A sign-out
+  that was never sent says what is true: a sign-out whose turn didn't come no longer says that Ward didn't answer
+- [Brief 34](briefs/todo/34-a-test-counts-the-longest-wait-of-a-password-change.md), A test counts the longest wait of
+  a password change: a test counts the limits a password change can run through, 135 seconds in all
+- [Brief 35](briefs/todo/35-the-sign-up-hint-and-the-account-notice-are-held-by-unit-tests.md), The sign-up hint and
+  the account notice are held by unit tests: unit tests hold the hint under the sign-up email field and the notice
+  about an unconfirmed address

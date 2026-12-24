@@ -41,6 +41,11 @@ console, and `ward-auth`, the library apps vendor. Read
 - `shared-library/` is what apps copy, as a built bundle with its comments.
   A change in it needs a version and a `CHANGELOG.md` entry.
 - `typecheck` is incremental: its build info sits in `node_modules/.tmp/`.
+- `docs/static/diagrams/` holds the generator's output. Change the JSON in
+  `docs/diagrams/` and let the docs build write the HTML: a hand edit leaves
+  every later docs build with a modified file.
+- When a sentence of the UI changes, search all of `ui/src` for its title too:
+  a test in another file can hold it.
 
 ## Hard rules
 

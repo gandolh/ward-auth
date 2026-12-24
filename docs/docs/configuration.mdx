@@ -156,6 +156,8 @@ while looking entirely valid. See [Data model](/data/#backups).
 
 `file` writes each message to `WARD_MAIL_FILE_DIR` instead of sending, so the
 registration and verification flow is exercisable locally with no SMTP server.
+A sign-up then answers `verificationSent: false`, because no mail left Ward, and
+the page says that the confirmation email didn't go out.
 
 The directory is gitignored, and that is a security measure rather than
 tidiness: **a verification mail holds a single-use token**, so those files are

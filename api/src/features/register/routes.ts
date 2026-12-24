@@ -283,7 +283,7 @@ async function deliverVerification(params: {
       },
       "verification mail sent",
     );
-    return true;
+    return result.kind === "smtp";
   } catch (error) {
     params.request.log.error(
       { err: error, subject: params.user.subject },

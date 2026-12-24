@@ -142,7 +142,7 @@ function SignedIn({
         <div className="max-w-[40rem]">
           <Notice tone="info">
             Your email address isn't confirmed. Nothing is blocked by that. Confirming an address doesn't unlock
-            anything in Ward. The confirmation link only lasts 24 hours and Ward can't send a new one.
+            anything in Ward. If you got a confirmation link, it works for 24 hours, and Ward can't send a new one.
           </Notice>
         </div>
       )}

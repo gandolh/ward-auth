@@ -61,8 +61,10 @@ move to Tailwind of 2026-11-11 set. Only the values changed, plus the few new na
 
 ## Type
 
-Albert Sans, self-hosted: the latin file of `@fontsource-variable/albert-sans` (one variable file,
-400 to 700), with `font-display: swap`. A fallback face matches Albert Sans's metrics on a local
+Albert Sans, self-hosted: two variable files of `@fontsource-variable/albert-sans` (400 to 700), with
+`font-display: swap`. Every page loads the latin one. The latin-ext one holds ș, ț, ă and the other
+letters of Latin Extended, and a browser downloads it only when a page shows such a letter; the two
+`unicode-range`s are the package's own. A fallback face matches Albert Sans's metrics on a local
 Arial (or its metric twins Liberation Sans and Arimo): size-adjust 104.18 %, ascent 91.19 %,
 descent 24 %, measured from the file. The page draws at once in the fallback, and the swap moves
 nothing. Fragment Mono (`@fontsource/fragment-mono`, latin, 400) carries ids and timestamps only.

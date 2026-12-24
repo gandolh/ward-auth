@@ -170,8 +170,9 @@ describe("a successful registration", () => {
       emailVerified: false,
       app: "prm",
       role: "user",
-      verificationSent: true,
+      verificationSent: false,
     });
+    await outboxMessage();
     expect(body.subject).toMatch(/^[0-9a-f]{32}$/);
     expect(typeof body.verificationExpiresAt).toBe("string");
 

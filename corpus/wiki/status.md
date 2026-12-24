@@ -76,7 +76,7 @@ on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be 
 - **The redesign** (2026-11-13, not deployed). "The pass and its doors": the
   account page as a pass beside a column of cards, sign-in on one card hung off
   the jamb, the console's accounts a table from 1000 px; self-hosted Albert Sans
-  and Fragment Mono; Playwright specs on a stubbed Ward (`npm run e2e -w
+  (since 2026-12-24 a second file for ș, ț and ă, not deployed) and Fragment Mono; Playwright specs on a stubbed Ward (`npm run e2e -w
   @ward/ui`). No route, cookie or token changed ([../../docs/design.md](../../docs/design.md)).
 - **The API's own pages** (2026-11-19, not deployed). The OIDC error, signed-out and
   expired pages and the email confirmation page share one shell that reads the

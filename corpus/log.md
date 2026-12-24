@@ -1009,3 +1009,11 @@ From three answers of the owner and a review. 27: a confirmation email is named 
 come in Ward's own font. 28: a sign-in, a sign-out and a password change wait 15 seconds for their turn, and a sign-out
 without an answer says that you may still be signed in. The `verify-sessions` models ran again after a changed comment in
 `ui/src/lib/session.ts`; every run gave its recorded result.
+
+## [2026-12-24] done | Brief 27: a confirmation email is named only when one was sent
+
+A sign-up answers `verificationSent: true` only when a mail server took the mail, so a Ward that writes its mail to a
+folder promises no email. The email field's hint and the account page's notice are true in both cases. A page that shows
+ș, ț or ă loads the second file of Albert Sans, and other pages don't. No field, status code or audit event changes. Not
+deployed: `ward server`, then `ward deploy`, in either order. See
+[the brief](briefs/done/27-a-confirmation-email-is-named-only-when-one-was-sent.md).

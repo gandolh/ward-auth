@@ -258,7 +258,7 @@ export function Register(): React.JSX.Element {
             inputRef={setEmailRef}
             value={email}
             error={missing.email ? "Enter an email address." : undefined}
-            hint="For confirming the address. It isn't how you sign in."
+            hint="Kept with your account. It isn't how you sign in."
             disabled={submitting}
             onChange={(event) => {
               setEmail(event.target.value);

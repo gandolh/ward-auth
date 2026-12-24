@@ -85,3 +85,14 @@ All settled. None is open.
 - `npm run e2e -w @ward/ui` and `npm run check` exit 0.
 - Deploy step, the owner's: `ward server`, then `ward deploy`. Either order works, because the old page can read the new
   answer and the new page the old one.
+
+## Outcome
+
+Done 2026-12-24, in the commit ending in "(brief 27)". Not deployed: `ward server`, then `ward deploy`, in either order.
+
+- With `WARD_MAIL_TRANSPORT=file`, `POST /register` answers `verificationSent: false`, and the page says that the
+  confirmation email didn't go out. The message is still written to `WARD_MAIL_FILE_DIR`, and its link still confirms the
+  address. The answer is `true` only when a mail server took the mail.
+- The hint under the email field and the notice on the account page are true with and without a mail server.
+- ș, ț and ă are drawn in Albert Sans. Of the 13 characters of "Ștefan Țăranu", three came from the system's font before
+  and none after. The second file (23 KB) is asked for once such a letter is on the page, and not on an empty `/login`.

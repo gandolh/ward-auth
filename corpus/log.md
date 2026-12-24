@@ -1040,4 +1040,12 @@ briefs did not try. [Todo](todos/what-the-sign-up-mail-and-turn-limit-briefs-lef
 
 Six advisories name `domutils` up to 4.0.2 and no package above it takes the fix. The owner chose to replace it. A
 29-line layer over the fixed 4.1.2, tried in copies of two docs builds, leaves both audits clean and every built file
-the same. [Brief 29](briefs/todo/29-the-docs-build-takes-domutils-through-a-layer-of-our-own.md).
+the same. [Brief 29](briefs/done/29-the-docs-build-takes-domutils-through-a-layer-of-our-own.md).
+
+## [2026-12-24] done | Brief 29: the docs build takes `domutils` 4.1 through a small layer of our own
+
+`vendor/domutils-compat/` stands in for `domutils` in the root lockfile, over the fixed 4.1.2. Neither audit names
+`domutils` any more, and all 80 files of the built docs site are the same byte for byte. One older advisory stays, on
+`postcss-selector-parser`. The image's two `npm ci` stages copy the folder in. Nothing deploys on its own: the next
+deploy carries the lockfile. See [the brief](briefs/done/29-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and
+[the decision](wiki/decisions-implementation.md#domutils-is-a-folder-of-our-own-over-the-fixed-release).

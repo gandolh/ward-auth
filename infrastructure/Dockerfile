@@ -7,6 +7,8 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY api/package.json ./api/
 COPY ui/package.json ./ui/
+# The lockfile links domutils to this folder; without it npm ci leaves a link that leads nowhere.
+COPY vendor/domutils-compat ./vendor/domutils-compat
 RUN npm ci -w @ward/api --include-workspace-root
 
 FROM deps AS builder
@@ -19,6 +21,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/
 COPY ui/package.json ./ui/
+COPY vendor/domutils-compat ./vendor/domutils-compat
 RUN npm ci --omit=dev -w @ward/api --include-workspace-root
 # Drop native build intermediates and the prebuilds for operating systems this
 # image can never be.

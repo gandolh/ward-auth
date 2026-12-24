@@ -95,3 +95,24 @@ All settled. None is open.
   differs is named with its reason, and no page's text differs.
 - A search in the built site opens a hit.
 - `npm run check` exits 0. Nothing deploys on its own.
+
+## Outcome
+
+Done 2026-12-24, in the commit ending in "(brief 29)". It has no deploy of its own: the next `ward server` and
+`ward-docs deploy` carry the new lockfile.
+
+- `npm ls domutils` exits 0 and shows every user on `./vendor/domutils-compat`. All of them sit under the docs
+  workspace, so no other build was compared.
+- The audits, with and without dev packages, go from 58 entries each (28 and 19 high) to 45 moderate ones, and none
+  names `domutils`. The 45 are one advisory on `postcss-selector-parser` below 7.1.8 and the packages above it. It was
+  there before, and the override that pins 7.1.7 was not this brief's to change.
+- The docs build has the same 80 files, every one the same byte for byte. In the built site a search for "introspect"
+  lists hits, and the first opens the glossary at "Introspection".
+- In the lockfile the link, the layer, `domutils-upstream` 4.1.2 and three packages under it came in; `renderkid`'s
+  own `domutils` 2.8.0 and `dom-serializer` 1.4.1 went. `entities` 9.0.0 was there already.
+- Step 1 needs its `npm update domutils`: `npm install` alone left 3.2.2 and 2.8.0 in place.
+- knip named `domutils` as unused and has one `ignoreDependencies` entry. Prettier passes the folder and ESLint
+  ignores `vendor/` already.
+- `infrastructure/Dockerfile` has two `npm ci` stages, `deps` and `proddeps`, so the `COPY` line is there twice. The
+  server's image gets five small packages it never loads (0.9 MB). Its last stage copies `node_modules` alone, so the
+  `domutils` link leads nowhere there; nothing in the server asks for it.

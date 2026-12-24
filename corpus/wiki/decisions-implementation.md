@@ -1,6 +1,6 @@
 ---
-summary: The locked engineering calls made while building — the raw better-sqlite3 driver and why Knex was rejected, static-import migrations, scrypt over argon2id, the loopback bind default, the WAL checkpoint that makes a database backup honest, why the lockout is not keyed on request.ip, integration tests that drive the real service, and the house style, formatted and checked by npm run check (2026-11-11). Session mechanics settled during the build live in decisions-tokens.md.
-updated: 2026-11-11
+summary: The locked engineering calls made while building — the raw better-sqlite3 driver and why Knex was rejected, static-import migrations, scrypt over argon2id, the loopback bind default, the WAL checkpoint that makes a database backup honest, why the lockout is not keyed on request.ip, integration tests that drive the real service, the house style, formatted and checked by npm run check (2026-11-11), and the folder package that stands in for domutils in the docs build (2026-12-24). Session mechanics settled during the build live in decisions-tokens.md.
+updated: 2026-12-24
 ---
 
 # Decisions — implementation
@@ -193,3 +193,11 @@ configs copied into `vendor/house-style/` by `npm run house-style:sync`, and
 repeats the compiler and flags the house's own patterns);
 `exactOptionalPropertyTypes` for now (24 errors, counted for a later brief);
 Markdown under Prettier (the corpus has its own lint).
+
+## `domutils` is a folder of our own over the fixed release
+_2026-12-24_ — Docusaurus's packages ask for `domutils` 2.8 and 3.2, which have six advisories, fixed in 4.1.0. The 4
+line dropped seven names they use, so a plain override breaks the docs build. `vendor/domutils-compat/` exports all of
+4.1.2 and adds the seven; `npm audit` still checks the real package, as `domutils-upstream`. Two steps, npm writing the
+lockfile: override `^4.1.2`, `npm install` and `npm update domutils`; then the folder as a dependency, the override
+`$domutils` and `npm install` twice. Done in one, the links break and the audit still looks clean: trust `npm ls`.
+All three go when `cheerio`, `cheerio-select`, `css-select`, `htmlparser2` and `renderkid` ask for 4.1 themselves.

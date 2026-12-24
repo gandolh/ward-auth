@@ -30,6 +30,9 @@
     "vendor": "npm run vendor --workspace=shared-library --",
     "house-style:sync": "node vendor/house-style/bin/sync.mjs"
   },
+  "dependencies": {
+    "domutils": "file:./vendor/domutils-compat"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@vitest/eslint-plugin": "1.6.28",
@@ -62,7 +65,8 @@
     "react-router-config": {
       "react-router": "5.3.4"
     },
-    "parse5": "8.1.1"
+    "parse5": "8.1.1",
+    "domutils": "$domutils"
   },
   "allowScripts": {
     "@swc/core": false,

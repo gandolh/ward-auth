@@ -1049,3 +1049,10 @@ the same. [Brief 29](briefs/done/29-the-docs-build-takes-domutils-through-a-laye
 `postcss-selector-parser`. The image's two `npm ci` stages copy the folder in. Nothing deploys on its own: the next
 deploy carries the lockfile. See [the brief](briefs/done/29-the-docs-build-takes-domutils-through-a-layer-of-our-own.md) and
 [the decision](wiki/decisions-implementation.md#domutils-is-a-folder-of-our-own-over-the-fixed-release).
+
+## [2026-12-24] todo | Brief 30 filed: `postcss-selector-parser` moves to 7.1.8
+
+With `domutils` gone the audit names one advisory, moderate, in 45 entries: GHSA-67xj-gfww-g738 on
+`postcss-selector-parser` below 7.1.8. This repo pins 7.1.7 under `overrides`.
+[Brief 30](briefs/todo/30-postcss-selector-parser-moves-to-7-1-8.md) moves the pin one patch up and compares the
+built CSS.

@@ -1063,3 +1063,8 @@ The pin under `overrides` goes from 7.1.7 to 7.1.8, and both audits go from 45 m
 of the web app (11) and of the docs site (80) are the same byte for byte. Only the docs build uses the package.
 Nothing deploys on its own: the next docs deploy carries the lockfile. See
 [the brief](briefs/done/30-postcss-selector-parser-moves-to-7-1-8.md).
+
+## [2026-12-24] todo | The docs build rewrites a committed diagram
+
+`npm run docs` leaves `docs/static/diagrams/login-sequence.html` modified on every run; two builders put it back by
+hand. [The todo](todos/the-docs-build-rewrites-a-committed-diagram.md).

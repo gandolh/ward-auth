@@ -1035,3 +1035,9 @@ briefs did not try. [Todo](todos/what-the-sign-up-mail-and-turn-limit-briefs-lef
 
 `hast-util-raw` 9.1.0 beside the forced `parse5` 8 drops the text that ends a raw HTML block; no page has one today.
 [Todo](todos/the-raw-html-parser-is-one-patch-behind.md).
+
+## [2026-12-24] todo | Brief 29 filed: the docs build takes `domutils` 4.1 through a small layer of our own
+
+Six advisories name `domutils` up to 4.0.2 and no package above it takes the fix. The owner chose to replace it. A
+29-line layer over the fixed 4.1.2, tried in copies of two docs builds, leaves both audits clean and every built file
+the same. [Brief 29](briefs/todo/29-the-docs-build-takes-domutils-through-a-layer-of-our-own.md).

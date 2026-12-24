@@ -1,6 +1,7 @@
 # Brief 33: A sign-out that was never sent says what is true
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/33-a-sign-out-that-was-never-sent-says-what-is-true/, approved 2026-12-25. Where a number here and
+the drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -70,6 +71,8 @@ All settled. None is open.
 
 ## Acceptance
 
+- The built page or window is captured beside the pictures in
+  `design/33-a-sign-out-that-was-never-sent-says-what-is-true/`, and the outcome names every difference.
 - The tests "that fails" and "that Ward answers with" in `ui/src/pages/Account.test.tsx` pass unchanged.
 - In a real browser with two tabs of a local Ward: hold the turn from the first tab's console, press "Sign out" in the
   second. After 15 seconds the page shows the new sentence and the network list has no sign-out request. A picture at

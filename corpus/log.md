@@ -1030,3 +1030,8 @@ route, cookie or token changes. Not deployed: `ward deploy`. See
 
 Five things the builder of briefs 27 and 28 saw and did not change, the docs site's own deploy first, and what those
 briefs did not try. [Todo](todos/what-the-sign-up-mail-and-turn-limit-briefs-left.md).
+
+## [2026-12-24] todo | The raw HTML parser is one patch behind
+
+`hast-util-raw` 9.1.0 beside the forced `parse5` 8 drops the text that ends a raw HTML block; no page has one today.
+[Todo](todos/the-raw-html-parser-is-one-patch-behind.md).

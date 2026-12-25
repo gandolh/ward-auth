@@ -59,3 +59,13 @@ All settled. None is open.
 - The commit's diff is one line of one file.
 - A picture of the diagram before and after at the same size: the label reads the same and nothing else moved.
 - `npm run check` exits 0.
+
+## Outcome
+
+Done 2026-12-25, in the commit ending in "(brief 31)". Nothing to deploy: the docs site's deploy builds the site, and
+that build writes the same file.
+
+- A docs build changed `docs/static/diagrams/login-sequence.html` in the one line named above and nothing else. That
+  output is committed. A second build, with Docusaurus's caches deleted, left the tree clean.
+- Before and after in a browser at 1600 pixels wide: of 684 elements only the mask and the group around it have another
+  size, by 1.4 pixels. 71 pixels differ, by 6 levels of 255 at most, all along the mask's edge. The label reads the same.

@@ -5,7 +5,7 @@ status: promoted
 ---
 
 Promoted on 2026-12-24 to [brief
-31](../briefs/todo/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md).
+31](../briefs/done/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md).
 
 Seen by the builders of briefs 29 and 30 on 2026-12-24. Nothing here was changed.
 

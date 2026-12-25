@@ -1075,7 +1075,7 @@ The owner had the Backlog's open todos read on 2026-12-24 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 31](briefs/todo/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md), The committed login
+- [Brief 31](briefs/done/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md), The committed login
   diagram is the one the docs build makes: the committed login-sequence diagram is the generator's own output, so a
   docs build leaves git clean
 - [Brief 32](briefs/todo/32-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2: hast-util-raw
@@ -1092,3 +1092,9 @@ code before it became a brief. Nothing was built.
 
 [Brief 33](briefs/todo/33-a-sign-out-that-was-never-sent-says-what-is-true.md) is free to build. The pictures and
 their README are in `design/33-a-sign-out-that-was-never-sent-says-what-is-true/`. Moved from `blocked/` to `todo/`.
+
+## [2026-12-25] done | Brief 31: the committed login diagram is the one the docs build makes
+
+The mask behind one label of `docs/static/diagrams/login-sequence.html` was a unit narrower than the generator draws
+it. The file is now the generator's output, and a docs build leaves the tree clean. Nothing to deploy. See
+[the brief](briefs/done/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md).

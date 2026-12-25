@@ -46,3 +46,20 @@ All settled. None is open.
 - A scratch Markdown file with `<div>y` built through the site's own pipeline keeps the `y`. The file isn't committed.
 - The built pages are the same before and after, apart from hashed file names.
 - `npm run check` exits 0.
+
+## Outcome
+
+Done 2026-12-25, in the commit ending in "(brief 32)". Its deploy is the docs site's, `ward-docs deploy`, with no
+hurry: every page looks the same.
+
+- `npm update hast-util-raw` changed one lockfile entry: the version, its address and checksum, and its own range for
+  `parse5`, now `^8.1.0`. The installed `parse5` 8.1.1 fits it. The corpus held no pin of either package.
+- A page with `<div>y`, built by the site's own build and not committed: 9.1.0 wrote an empty `<div>`, 9.2.2 keeps the
+  `y`. The same with a paragraph after it.
+- Two docs builds from clean caches, 80 files each. All but five are the same apart from hashed file names. The five
+  are the pages `ai-tells` and `estate`, the script of each, and the table that lists the scripts' names. 9.1.0 put
+  about 45 empty lines before a table on each of the two pages; 9.2.2 doesn't. With runs of line breaks counted as one,
+  the HTML is the same.
+- Those two pages in a browser at 1280 and 390 pixels: the same text, the same place for every element, and the same
+  picture byte for byte.
+- `npm audit`, with and without dev packages, answers 0.

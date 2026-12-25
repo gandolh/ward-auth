@@ -1078,7 +1078,7 @@ code before it became a brief. Nothing was built.
 - [Brief 31](briefs/done/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md), The committed login
   diagram is the one the docs build makes: the committed login-sequence diagram is the generator's own output, so a
   docs build leaves git clean
-- [Brief 32](briefs/todo/32-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2: hast-util-raw
+- [Brief 32](briefs/done/32-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2: hast-util-raw
   moves to 9.2.2, which reads raw HTML with the forced parse5 8.
 - [Brief 33](briefs/todo/33-a-sign-out-that-was-never-sent-says-what-is-true.md), waits for its drawing, A sign-out
   that was never sent says what is true: a sign-out whose turn didn't come no longer says that Ward didn't answer
@@ -1098,3 +1098,9 @@ their README are in `design/33-a-sign-out-that-was-never-sent-says-what-is-true/
 The mask behind one label of `docs/static/diagrams/login-sequence.html` was a unit narrower than the generator draws
 it. The file is now the generator's output, and a docs build leaves the tree clean. Nothing to deploy. See
 [the brief](briefs/done/31-the-committed-login-diagram-is-the-one-the-docs-build-makes.md).
+
+## [2026-12-25] done | Brief 32: the raw HTML parser moves to 9.2.2
+
+`hast-util-raw` goes from 9.1.0 to 9.2.2, one lockfile entry. The docs site keeps the text that ends a block of raw
+HTML, which it dropped before. Every page of today looks the same; two lose empty lines in their HTML that nobody
+sees. Deploy: `ward-docs deploy`, no hurry. See [the brief](briefs/done/32-the-raw-html-parser-moves-to-9-2-2.md).

@@ -1124,3 +1124,7 @@ up sooner is the owner's question. Nothing to deploy. See
 A changed word in the hint under the sign-up form's Email field, or in the account page's notice about an address that
 isn't confirmed, now fails a test, and so does a changed condition of the notice. Nothing to deploy. See
 [the brief](briefs/done/35-the-sign-up-hint-and-the-account-notice-are-held-by-unit-tests.md).
+
+## [2026-12-25] deploy | Ward and its docs are live at `0ca2e5b`
+
+The status page says so at its top, because many of its lines still said "not deployed".

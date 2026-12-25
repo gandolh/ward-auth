@@ -1,23 +1,15 @@
 ---
 summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.4.0 (2026-12-22) and which version each app vendors; the owner's next steps and known gaps.
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Status — 2026-11-13
 
-`origin/main` is at `a5520e3`; the commits after it (briefs 01 and 02, built
-2026-11-04) are local. Brief numbering restarted at 01 on 2026-11-02
-(see [../log.md](../log.md), "Briefs reset"). Four briefs were written on
-2026-11-10: the house style and quality harness (03, built 2026-11-11, local
-and not deployed), Base UI by the conventions (04, built 2026-11-11, local and
-not deployed), the UI to Tailwind (05, built 2026-11-11, local and
-not deployed)
-and the server in the house code structure (06, built 2026-11-12, local and
-not deployed). They follow the owner's estate calls of 2026-11-09
-and were revised the same day to the answers of the grilling of 2026-11-10; a
-fifth, a redesign with Hallmark on the estate board (07), was added then, approved
-on the board and built on 2026-11-13 (local, not deployed). Ideas waiting to be specced are in
-[../todos/](../todos/).
+Ward and its docs were last deployed on 2026-12-25, at `0ca2e5b`. Everything below that says "not deployed" is live since then at the
+latest. Newer than that deploy: briefs 32 (the docs build's parser) and 33 (the sign-out's sentence).
+
+Brief numbering restarted at 01 on 2026-11-02 (see [../log.md](../log.md), "Briefs reset"). The built briefs are in
+[../briefs/done/](../briefs/done/), and ideas waiting to be specced are in [../todos/](../todos/).
 
 ## By area
 

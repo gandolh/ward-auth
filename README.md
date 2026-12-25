@@ -1,57 +1,43 @@
 # Ward
 
-The shared sign-in for the side projects on one production domain. Each app keeps its own accounts
-and its own login page, and offers "Sign in with Ward" as a second way in. Ward is the OpenID
-Connect provider behind that button, and a grant per app decides who may use it.
+One sign-in for a dozen self-hosted apps on one domain. Each app keeps its own accounts and its own login page, and
+offers "Sign in with Ward" as a second way in.
 
 <p align="center">
-  <img src="docs/images/sign-in.webp" width="100%" alt="Ward's login page, headed 'Continue to Atrium' because the visitor came from Atrium's Sign in with Ward button, with a line saying they go straight back to the app, Username and Password fields on one card, a Sign in button and a Back to Atrium link">
+  <img src="docs/images/sign-in.webp" width="49%" alt="Ward's login page, headed Continue to Atrium: You'll go straight back to the app, a username, a password and a Sign in button">
+  <img src="docs/images/continue-as.webp" width="49%" alt="The same page for someone already signed in: Continue as atrium-tester, or Use another account">
 </p>
 
-**Status:** Personal project, in production since 2026-10-04. Since the release of 2026-10-22
-it runs on a host of its own, `ward.<domain>`; before that it was at `/ward/` on the
-production site. Since 2026-10-13 it is an OIDC provider: atrium, newspapper, public-resource-map,
-sports-app and shelfmark offer "Sign in with Ward" beside their own login, and satchel and almanac
-are registered for local development. The GitHub repo is `<owner>/ward-auth` and the folder is
-still called `wzd_auth`; the service is Ward ([why](corpus/wiki/overview.md#naming)). The redesign
-of 2026-11-13, the "Continue as" chooser and the restyled server pages are built but not deployed,
-so production still shows the older pages. The images show `main` on 2026-12-07.
+**Status:** Personal project, in production since October 2026 behind most of its owner's apps. The
+[status page](corpus/wiki/status.md) says what was built when, and what still waits for a deploy.
 
 ## What it does
 
-- Runs an OpenID Connect provider (authorization code with PKCE). An app's "Sign in with Ward"
-  button sends the person to Ward's login page, and Ward sends them back with an ID token. Someone
-  already signed in to Ward is asked to continue as that account or use another. Apps
-  authenticate as clients with `private_key_jwt`; Ward stores only their public keys.
-- Decides who may use each app's button with grants: an account, an app, a role. The role only
-  seeds a new user's first role; after that the app owns it.
-- Ends sessions in one place: signing out, "sign out my other devices" (a password change does the
-  same), or a revoke from the admin console. Apps ask `POST /session-status` at most every 30
-  seconds, so every session that began with Ward ends within 30 seconds. A spent refresh token
-  that turns up again revokes the whole session, because that is what a stolen cookie looks like.
-- Lets an app email its own Ward-linked users through `POST /notify` without seeing their addresses.
-- Ships the code apps share, `shared-library/`: local accounts, sessions, the lockout, the Ward
-  button and the 30-second check, as a built bundle each app copies in.
+- It's an OpenID Connect provider. The button sends you to Ward, you sign in once, and the app gets a signed answer that
+  says who you are.
+- Grants decide who may use which app. An account without a grant for an app can't get in through the button. The grant
+  carries a first role, and from then on the app owns that person's role.
+- Signing out ends it everywhere. Apps ask Ward at most every 30 seconds whether a session is still good, so a session
+  you end is dead in all of them within half a minute.
+- A stolen cookie gives itself away. When a spent refresh token turns up again, Ward ends the whole session.
+- An app can email its own Ward users without ever seeing their addresses.
+- [`shared-library/`](shared-library/README.md) is what the apps copy in: local accounts, sessions, the lockout, the
+  button and the 30-second check.
 
-Apps keep working while Ward is down, through their own local sign-in. The design and what it
-replaced are in [corpus/wiki/decisions-oidc.md](corpus/wiki/decisions-oidc.md).
+Apps go on working while Ward is down, because their own login never calls it.
 
 ## Screenshots
 
-The account page shows a signed-in person who they are and which apps they can reach.
+| Your account, and what you can reach | The admin console |
+|---|---|
+| ![The account page of atrium-tester: who you are, one grant under What you can reach, and a form to change the password](docs/images/account.webp) | ![Ward console under a striped bar reading Break-glass credential: nine registered apps from almanac to wicket, all closed to public registration](docs/images/console-apps.webp) |
 
-![Ward's account page for atrium-tester: the username, account id and no email on record beside What you can reach, with one grant, the user role in Atrium, and the change-password form](docs/images/account.webp)
-
-The admin console's app list, on a local copy of Ward. The console only accepts a break-glass login
-set in Ward's environment; no account, not even the owner's, can reach it.
-
-![Ward console on the Apps page of a local copy, captured on 2026-12-07: under a striped break-glass bar, the eleven apps the local seed registers, from almanac to wicket, all closed to public registration](docs/images/console-apps.webp)
+No account opens the console, the owner's included. It takes a separate login that lives in the server's environment.
+Both pictures come from a scratch copy with a made-up account ([docs/images/shots.md](docs/images/shots.md)).
 
 ## How it works
 
-Ward has two parts on one origin. The API at `/ward-api` is Fastify on SQLite and holds the one
-Ed25519 signing key; the provider is mounted at `/ward-api/oidc`. The React UI at the root of `ward.<domain>` has the
-login, account and console pages. A Ward sign-in goes like this:
+The API is Fastify on SQLite and holds the one signing key. The pages are React. This is one sign-in:
 
 ```mermaid
 sequenceDiagram
@@ -69,47 +55,39 @@ sequenceDiagram
   W-->>A: is ward_sid still live and the grant held?
 ```
 
-Rotation, the stolen-cookie alarm and the two-tab race that is not theft are on the docs site's
-[Sessions and tokens](docs/docs/sessions.mdx) page. The full picture is
-[Architecture](docs/docs/architecture.mdx).
+[Sessions and tokens](docs/docs/sessions.mdx) explains rotation, the stolen-cookie alarm and the case of two open tabs.
+[Architecture](docs/docs/architecture.mdx) has the full picture.
 
 ## Run it locally
 
-Requires Node 26 or later (`.nvmrc` pins 26.15.0), and Docker to run Ward itself.
+You need Node 26 or later, and Docker to run Ward the way the apps use it.
 
 ```bash
 npm install
-npm test             # Vitest across api, ui and shared-library
-npm run typecheck
-npm run lint
-npm run build
+npm run check    # types, lint, format, conventions and the tests
 ```
 
-To run Ward with its UI, follow [infrastructure/local/README.md](infrastructure/local/README.md).
-Docker Compose serves it at <http://localhost:8792>, and a seed script registers each app as an OIDC
-client and writes its `WARD_OIDC_*` values into the app's local env file. Environment variables are
-listed in [.env.example](.env.example).
+[infrastructure/local/README.md](infrastructure/local/README.md) starts Ward with its pages at <http://localhost:8792>.
+Its seed script registers the apps it finds beside this checkout and writes each one's `WARD_OIDC_*` settings into that
+app's env file. [.env.example](.env.example) lists Ward's own settings.
 
 ## Project layout
 
-| Path              | What lives there                                                                              |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `api/`            | The Fastify API: the OIDC provider, sign-in, sessions, grants, mail, the console, migrations  |
-| `ui/`             | The React UI at the root of `ward.<domain>`: login, register, verify, account and the console |
-| `shared-library/` | The auth library apps vendor: local accounts and "Sign in with Ward"                          |
-| `docs/`           | The docs site at `/ward/docs` (Docusaurus), plus the images in this README                    |
-| `infrastructure/` | The container image and compose file; `local/` runs Ward in Docker                            |
-| `corpus/`         | The project wiki: decisions, status and the log of how Ward was built                         |
+| Path | What lives there |
+|---|---|
+| `api/` | The provider, sign-in, sessions, grants, mail, the console's routes |
+| `ui/` | The login, account and console pages |
+| `shared-library/` | The library apps copy in |
+| `infrastructure/` | The image and compose file, and `local/` for Ward on your machine |
+| `docs/` | The docs site, and the images used here |
+| `corpus/` | The project's wiki and the briefs that built it |
 
 ## Docs
 
-- [docs/](docs/README.md): what is in the docs folder, and the images used here
-- Docs site: `/ward/docs/` on the production site, with the HTTP API, OIDC, the data model and
-  configuration
-- [Adoption guide](shared-library/README.md): how an app vendors the library and wires the Ward
-  button
-- [Project wiki](corpus/index.md): decisions, status and the log of how it was built
+- [shared-library/README.md](shared-library/README.md): adding Ward to an app
+- [docs/](docs/README.md): the pages of the docs site, the main flows as charts, the design
+- [corpus/](corpus/index.md): decisions, the options that were turned down, where things stand
 
 ## License
 
-No LICENSE file yet. `package.json` declares MIT.
+No license file yet. `package.json` declares MIT.

@@ -1082,7 +1082,7 @@ code before it became a brief. Nothing was built.
   moves to 9.2.2, which reads raw HTML with the forced parse5 8.
 - [Brief 33](briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md), waits for its drawing, A sign-out
   that was never sent says what is true: a sign-out whose turn didn't come no longer says that Ward didn't answer
-- [Brief 34](briefs/todo/34-a-test-counts-the-longest-wait-of-a-password-change.md), A test counts the longest wait of
+- [Brief 34](briefs/done/34-a-test-counts-the-longest-wait-of-a-password-change.md), A test counts the longest wait of
   a password change: a test counts the limits a password change can run through, 135 seconds in all
 - [Brief 35](briefs/todo/35-the-sign-up-hint-and-the-account-notice-are-held-by-unit-tests.md), The sign-up hint and
   the account notice are held by unit tests: unit tests hold the hint under the sign-up email field and the notice
@@ -1111,3 +1111,10 @@ When another tab holds the turn for 15 seconds, "Sign out" on the account page s
 again in a moment." It said that Ward didn't answer, though nothing was asked. A sign-out that was sent and got no
 answer keeps its sentence. Built as drawn. Not deployed: `ward deploy`. See
 [the brief](briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md).
+
+## [2026-12-25] done | Brief 34: a test counts the longest wait of a password change
+
+A password change that is refused, renewed and sent again asks for eight time limits, 135 seconds in all. A test in
+`ui/src/lib/session.test.ts` holds that list, so a longer or an added wait fails it. No limit changed; whether to give
+up sooner is the owner's question. Nothing to deploy. See
+[the brief](briefs/done/34-a-test-counts-the-longest-wait-of-a-password-change.md).

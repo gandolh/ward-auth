@@ -4,7 +4,7 @@ created: 2026-12-24
 status: promoted
 ---
 
-Promoted on 2026-12-24 to [brief 33](../briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md) (drawing approved), [brief 34](../briefs/todo/34-a-test-counts-the-longest-wait-of-a-password-change.md) and [brief
+Promoted on 2026-12-24 to [brief 33](../briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md) (drawing approved), [brief 34](../briefs/done/34-a-test-counts-the-longest-wait-of-a-password-change.md) and [brief
 35](../briefs/todo/35-the-sign-up-hint-and-the-account-notice-are-held-by-unit-tests.md).
 
 Seen by the builder of briefs 27 and 28 on 2026-12-24. Nothing here was changed.

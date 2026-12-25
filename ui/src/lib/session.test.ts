@@ -184,12 +184,16 @@ describe("signIn, one of the requests that write the cookie", () => {
 });
 
 describe("a request whose turn doesn't come", () => {
-  /** Runs out every time limit up to `passed` milliseconds, so that no test waits for one. */
-  function ownClock(): (passed: number) => void {
+  /**
+   * Runs out every time limit up to `passed` milliseconds, so that no test waits for one. `asked` gets the length of
+   * each limit in the order the page asks for them.
+   */
+  function ownClock(asked: number[] = []): (passed: number) => void {
     const limits: { ms: number; end: AbortController }[] = [];
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
       const end = new AbortController();
       limits.push({ ms, end });
+      asked.push(ms);
       return end.signal;
     });
     return (passed) => {
@@ -234,5 +238,15 @@ describe("a request whose turn doesn't come", () => {
     });
     await expect(changePassword("a-password", "a-new-password")).rejects.toMatchObject({ code: "invalid_credentials" });
     expect(server.count("/account/password")).toBe(2);
+  });
+
+  it("gives a password change that is refused, renewed and sent again 135 seconds in all", async () => {
+    const server = ward();
+    const asked: number[] = [];
+    ownClock(asked);
+    await expect(changePassword("a-password", "a-new-password")).rejects.toMatchObject({ code: "invalid_credentials" });
+    expect(server.calls).toEqual(["/account/password", "/session", "/refresh", "/session", "/account/password"]);
+    expect(asked).toEqual([15_000, 10_000, 5_000, 10_000, 60_000, 10_000, 15_000, 10_000]);
+    expect(asked.reduce((sum, ms) => sum + ms, 0)).toBe(135_000);
   });
 });

@@ -62,3 +62,14 @@ All settled. None is open.
 - The tests that are in `ui/src/lib/session.test.ts` today, and all of `ui/src/lib/session.replay.test.ts`, pass
   unchanged.
 - `npm run check` exits 0.
+
+## Outcome
+
+Done 2026-12-25, in the commit ending in "(brief 34)". Test code only, nothing to deploy.
+
+- The new test in `ui/src/lib/session.test.ts` recorded the list that was expected, on the calls `/account/password`,
+  `/session`, `/refresh`, `/session`, `/account/password`: 15, 10, 5, 10, 60, 10, 15 and 10 seconds, 135 in all.
+- `ownClock` fills a list that a test may hand it. The tests that were there didn't change and pass.
+- With `TURN_TIMEOUT_MS` at 16 seconds the new test fails, and so do the three tests that wait 15 seconds for a turn.
+  With one more reading of the session on the path the new test alone fails.
+- Whether a password change should give up sooner is still the owner's question.

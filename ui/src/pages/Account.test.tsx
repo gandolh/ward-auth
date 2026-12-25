@@ -11,6 +11,8 @@ let access = true;
 let calls: string[] = [];
 // what a path answers instead of its usual reply: a status, or nothing at all
 let broken: Record<string, number | "silent"> = {};
+const NO_ADDRESS = { username: "alice", email: null, emailVerified: false };
+let account: { username: string; email: string | null; emailVerified: boolean } = NO_ADDRESS;
 
 const json = (status: number, body: object) =>
   Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status }));
@@ -19,6 +21,7 @@ beforeEach(() => {
   access = true;
   calls = [];
   broken = {};
+  account = NO_ADDRESS;
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     const path = url.replace("/ward-api", "");
@@ -41,7 +44,7 @@ beforeEach(() => {
         ? json(200, { sessionsRevoked: 0 })
         : json(401, { error: "invalid_credentials" });
     }
-    return json(200, { username: "alice", email: null, emailVerified: false });
+    return json(200, account);
   });
 });
 
@@ -51,13 +54,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open(): Promise<void> {
+async function open(email = "None on record. This account was created from the console."): Promise<void> {
   render(
     <MemoryRouter>
       <Account />
     </MemoryRouter>,
   );
-  await screen.findByText("None on record. This account was created from the console.");
+  await screen.findByText(email);
 }
 
 const field = (label: string): HTMLElement => screen.getByLabelText(label);
@@ -95,6 +98,29 @@ describe("the account page, left open until the access cookie ran out", () => {
     access = false;
     press("Sign out my other devices");
     expect(await screen.findByText("2 other sessions signed out.")).toBeTruthy();
+  });
+});
+
+describe("the notice that an email address isn't confirmed", () => {
+  const NOTICE =
+    "Your email address isn't confirmed. Nothing is blocked by that. Confirming an address doesn't unlock anything in " +
+    "Ward. If you got a confirmation link, it works for 24 hours, and Ward can't send a new one.";
+
+  it("shows for an address that isn't confirmed", async () => {
+    account = { username: "alice", email: "alice@example.com", emailVerified: false };
+    await open("alice@example.com (unconfirmed)");
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+  });
+
+  it("doesn't show for a confirmed address", async () => {
+    account = { username: "alice", email: "alice@example.com", emailVerified: true };
+    await open("alice@example.com (confirmed)");
+    expect(screen.queryByText(/email address isn't confirmed/)).toBeNull();
+  });
+
+  it("doesn't show for an account with no address", async () => {
+    await open();
+    expect(screen.queryByText(/email address isn't confirmed/)).toBeNull();
   });
 });
 

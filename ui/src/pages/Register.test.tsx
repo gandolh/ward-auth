@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function joinAtrium(signUp: () => Promise<Response>): Promise<void> {
+function open(signUp: () => Promise<Response>): void {
   vi.stubGlobal("fetch", (url: string) =>
     url === "/ward-api/apps"
       ? Promise.resolve(new Response(JSON.stringify([{ slug: "atrium", name: "Atrium" }])))
@@ -22,6 +22,10 @@ async function joinAtrium(signUp: () => Promise<Response>): Promise<void> {
       <Register />
     </MemoryRouter>,
   );
+}
+
+async function joinAtrium(signUp: () => Promise<Response>): Promise<void> {
+  open(signUp);
 
   for (const [label, value] of [
     ["Username", "alice"],
@@ -32,6 +36,19 @@ async function joinAtrium(signUp: () => Promise<Response>): Promise<void> {
   }
   fireEvent.click(await screen.findByRole("button", { name: "Join Atrium" }));
 }
+
+describe("the email field of the sign-up form", () => {
+  it("says what the address is for, to a screen reader too", () => {
+    open(() => Promise.reject(new TypeError("Failed to fetch")));
+
+    expect(
+      screen.getByRole("textbox", {
+        name: "Email",
+        description: "Kept with your account. It isn't how you sign in.",
+      }),
+    ).toBeTruthy();
+  });
+});
 
 describe("a sign-up that gets no answer", () => {
   it("says the account may exist already, and to try signing in first", async () => {

@@ -54,3 +54,14 @@ All settled. None is open.
 - The tests that are in the two files today pass unchanged.
 - `git diff --stat` names the two test files alone.
 - `npm run check` exits 0.
+
+## Outcome
+
+Done 2026-12-25, in the commit ending in "(brief 35)". Test code only, nothing to deploy.
+
+- The field component links a hint to its input, so the test finds the Email field by its name and its description.
+- The notice has its three cases. The faked account answer can now carry an address.
+- Six scratch edits, none committed: a changed word in the hint, a changed word in the notice, the hint no longer
+  linked to its field, the notice's condition turned around, and each half of that condition taken away. Each failed
+  the new test that it should, and the turned condition all three of the notice's.
+- `npm run check` exits 0 on the code of briefs 31 to 35 together.

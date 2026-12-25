@@ -1080,7 +1080,7 @@ code before it became a brief. Nothing was built.
   docs build leaves git clean
 - [Brief 32](briefs/done/32-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2: hast-util-raw
   moves to 9.2.2, which reads raw HTML with the forced parse5 8.
-- [Brief 33](briefs/todo/33-a-sign-out-that-was-never-sent-says-what-is-true.md), waits for its drawing, A sign-out
+- [Brief 33](briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md), waits for its drawing, A sign-out
   that was never sent says what is true: a sign-out whose turn didn't come no longer says that Ward didn't answer
 - [Brief 34](briefs/todo/34-a-test-counts-the-longest-wait-of-a-password-change.md), A test counts the longest wait of
   a password change: a test counts the limits a password change can run through, 135 seconds in all
@@ -1090,7 +1090,7 @@ code before it became a brief. Nothing was built.
 
 ## [2026-12-25] unblocked | Brief 33: the owner's yes to the drawing
 
-[Brief 33](briefs/todo/33-a-sign-out-that-was-never-sent-says-what-is-true.md) is free to build. The pictures and
+[Brief 33](briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md) is free to build. The pictures and
 their README are in `design/33-a-sign-out-that-was-never-sent-says-what-is-true/`. Moved from `blocked/` to `todo/`.
 
 ## [2026-12-25] done | Brief 31: the committed login diagram is the one the docs build makes
@@ -1104,3 +1104,10 @@ it. The file is now the generator's output, and a docs build leaves the tree cle
 `hast-util-raw` goes from 9.1.0 to 9.2.2, one lockfile entry. The docs site keeps the text that ends a block of raw
 HTML, which it dropped before. Every page of today looks the same; two lose empty lines in their HTML that nobody
 sees. Deploy: `ward-docs deploy`, no hurry. See [the brief](briefs/done/32-the-raw-html-parser-moves-to-9-2-2.md).
+
+## [2026-12-25] done | Brief 33: a sign-out that was never sent says what is true
+
+When another tab holds the turn for 15 seconds, "Sign out" on the account page says "You're still signed in here. Try
+again in a moment." It said that Ward didn't answer, though nothing was asked. A sign-out that was sent and got no
+answer keeps its sentence. Built as drawn. Not deployed: `ward deploy`. See
+[the brief](briefs/done/33-a-sign-out-that-was-never-sent-says-what-is-true.md).

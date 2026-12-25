@@ -129,6 +129,7 @@ describe("a sign-out", () => {
   };
 
   const FAILED = "You may still be signed in here. Ward didn't answer. Try again in a moment.";
+  const NOT_SENT = "You're still signed in here. Try again in a moment.";
   const goesToTheSignInPage = (replace: ReturnType<typeof leave>) =>
     vi.waitFor(() => {
       expect(replace).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/login/));
@@ -182,7 +183,8 @@ describe("a sign-out", () => {
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms / 100));
     const letGo = await holdTheTurn();
     press("Sign out");
-    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(await screen.findByText(NOT_SENT)).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
     expect(replace).not.toHaveBeenCalled();
     expect(screen.getByText("Sign out", { selector: "button" }).hasAttribute("disabled")).toBe(false);
 
@@ -192,7 +194,7 @@ describe("a sign-out", () => {
     press("Sign out");
     await goesToTheSignInPage(replace);
     expect(sent("/refresh/logout")).toBe(1);
-    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
   });
 });
 

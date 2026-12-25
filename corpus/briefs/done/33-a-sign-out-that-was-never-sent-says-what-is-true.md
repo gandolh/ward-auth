@@ -79,3 +79,21 @@ All settled. None is open.
   390x844 in light and dark matches the drawing.
 - The e2e suite of the ui workspace passes. It was not run after brief 28.
 - `npm run check` exits 0.
+
+## Outcome
+
+Done 2026-12-25, in the commit ending in "(brief 33)". Not deployed: `ward deploy`, the pages alone.
+
+- `SignOut` keeps which of two failures it met. An error that is no `WardApiError` is the wait for the turn: "You're
+  still signed in here. Try again in a moment." Every other failure keeps its sentence. No other file of the UI held
+  either sentence. "Sign-out not confirmed" is the console's title and didn't change.
+- The test for a turn that doesn't come expects the new sentence and not the old one, and failed before the change. With
+  the new sentence for every failure, both "that fails" cases fail; with the old one for every failure, this test does.
+- In Chromium, two tabs of a local Ward, the first holding the turn: at 14.999 seconds the button still says "Signing
+  out…", at 15 the new sentence is there, and no request left the page. The walk moved the page's clock; nobody waited
+  the real 15 seconds. With the first tab closed, a request that was cut off gave the old sentence, and the next press
+  signed out.
+- Captured at 390x844 in light and dark beside the drawing: the same words, line breaks and places. The only pixels
+  that differ are at the edges of the notice's letters, 12 to 29 in a picture, from the drawing's compression.
+- The browser suite passes, 66 cases. Its 38 picture cases are skipped unless a folder for them is named.
+- `docs/docs/sessions.mdx` says that the page says so when nothing was sent. That is still true, so it didn't change.

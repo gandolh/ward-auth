@@ -469,16 +469,17 @@ function OtherDevices({ onSignedOut }: { onSignedOut: () => void }): React.JSX.E
 
 function SignOut({ username }: { username: string }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"not sent" | "no answer">();
 
   async function onClick(): Promise<void> {
     setBusy(true);
-    setFailed(false);
+    setFailure(undefined);
     try {
       await signOut();
     } catch (error) {
       if (!(error instanceof WardApiError && error.status === 401)) {
-        setFailed(true);
+        // every request that leaves fails with a WardApiError; the wait for a turn has an error of its own
+        setFailure(error instanceof WardApiError ? "no answer" : "not sent");
         setBusy(false);
         return;
       }
@@ -489,7 +490,8 @@ function SignOut({ username }: { username: string }): React.JSX.Element {
   return (
     <>
       <h2 className={passTitle}>Sign out</h2>
-      {failed && (
+      {failure === "not sent" && <Notice tone="error">You&apos;re still signed in here. Try again in a moment.</Notice>}
+      {failure === "no answer" && (
         <Notice tone="error">You may still be signed in here. Ward didn&apos;t answer. Try again in a moment.</Notice>
       )}
       <div className="max-sm:flex max-sm:items-center max-sm:gap-3">

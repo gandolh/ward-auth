@@ -1,5 +1,5 @@
 ---
-summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.4.0 (2026-12-22) and which version each app vendors; the owner's next steps and known gaps.
+summary: Dated snapshot (2026-11-13) of Ward, per area — the service (2026-09-04), in production since 2026-10-04, POST /notify (2026-10-07), the OIDC redesign and the old contract's retirement (2026-10-13, deployed), its own host (2026-10-22, live), the docs site on Docusaurus and the console work of 2026-10-23 to 11-04 (not deployed), the local seed's ten apps, the house style and npm run check (2026-11-11, not deployed), the server in the code structure (2026-11-12, not deployed), the redesign The pass and its doors (2026-11-13, not deployed), ward-auth 1.5.0 (2026-12-29) and which version each app vendors; the owner's next steps and known gaps.
 updated: 2026-12-25
 ---
 
@@ -82,7 +82,7 @@ Brief numbering restarted at 01 on 2026-11-02 (see [../log.md](../log.md), "Brie
   dead button (not deployed). A failed sign-in with Ward now says why in Ward's log (not deployed). The console says when a list did not load instead of showing it as empty (not
   deployed). The main flows are drawn
   in [docs/user-flows.md](../../docs/user-flows.md).
-- **ward-auth** (`shared-library/`, 1.4.0 on 2026-12-22). 0.4.0 renames a user,
+- **ward-auth** (`shared-library/`, 1.5.0 on 2026-12-29). 0.4.0 renames a user,
   0.5.0 shapes a new Ward user's name, 0.6.0 disables a local user, 0.6.1
   exports the new names, 0.7.0 keeps a refused sign-in's return path, 0.7.1
   is the house style and 0.7.2 a type moved to its own module, neither a
@@ -90,9 +90,10 @@ Brief numbering restarted at 01 on 2026-11-02 (see [../log.md](../log.md), "Brie
   takes a name that reads like another user's as taken, 1.2.0 tells a cancel
   at Ward from a refusal, 1.3.0 adds the shared sign-in words
   (`authMessages`), the sign-in form's hook (`useSignInForm`) and the exported
-  origin check (`sameOrigin`), and 1.4.0 gives `isPublic` the matched route and signs in with one call (`signIn`). The
-  libraries repository's `ward/` holds the latest build, refreshed with each version. Vendored (read 2026-12-22): 1.3.0
-  in 21 copies, 1.2.0 in gatehouse's server.
+  origin check (`sameOrigin`), 1.4.0 gives `isPublic` the matched route and signs in with one call (`signIn`), and
+  1.5.0 leaves the session cookie in the browser when a session ends. The libraries repository's `ward/` holds the
+  latest build, refreshed with each version. Vendored (read 2026-12-29): 1.5.0 in shelfmark's two copies, 1.4.0 in the
+  other 20.
 
 ## Next (owner)
 

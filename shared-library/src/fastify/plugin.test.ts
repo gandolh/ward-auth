@@ -3,7 +3,13 @@ import Fastify, { type FastifyInstance, type LightMyRequestResponse } from "fast
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SESSION_RENEW_INTERVAL_SECONDS, createAccounts, seedUsers, type Accounts } from "../core/accounts.js";
+import {
+  SESSION_IDLE_SECONDS,
+  SESSION_RENEW_INTERVAL_SECONDS,
+  createAccounts,
+  seedUsers,
+  type Accounts,
+} from "../core/accounts.js";
 import { LOCKOUT_MAX_FAILURES } from "../core/lockout.js";
 import { createSqliteStore, type SqliteHandle } from "../store/sqlite.js";
 import { requireRole, wardAuth, type WardAuthOptions } from "./plugin.js";
@@ -83,7 +89,7 @@ async function login(h: Harness, username: string, password: string, headers: Re
 }
 
 describe("end to end", () => {
-  it("seed, login, guarded route, password change ends other sessions, logout", async () => {
+  it("seed, login, guarded route, password change ends other sessions, logout that leaves the cookie", async () => {
     const h = await build();
 
     expect((await h.app.inject({ method: "GET", url: "/me" })).statusCode).toBe(401);
@@ -132,8 +138,7 @@ describe("end to end", () => {
       headers: { cookie: hereCookie },
     });
     expect(out.statusCode).toBe(204);
-    expect(setCookieHeader(out)).toContain(`${COOKIE}=; Path=${COOKIE_PATH}`);
-    expect(setCookieHeader(out)).toContain("Max-Age=0");
+    expect(out.headers["set-cookie"]).toBeUndefined();
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: hereCookie } })).statusCode).toBe(401);
   });
 
@@ -172,15 +177,37 @@ describe("the cookie", () => {
     expect(cookieFrom(later)).toBe(cookie);
   });
 
-  it("is cleared when it names no session", async () => {
+  it("is left as it is when it names no session, and opens nothing", async () => {
     const h = await build();
-    const stale = await h.app.inject({
-      method: "GET",
-      url: "/me",
-      headers: { cookie: `${COOKIE}=nonsense` },
-    });
-    expect(stale.statusCode).toBe(401);
-    expect(setCookieHeader(stale)).toContain("Max-Age=0");
+    const expired = cookieFrom(await login(h, "alice", "correct horse"))!;
+    clock += SESSION_IDLE_SECONDS * 1000;
+    const signedOut = cookieFrom(await login(h, "alice", "correct horse"))!;
+    await h.app.inject({ method: "POST", url: "/auth/logout", headers: { cookie: signedOut } });
+
+    for (const cookie of [`${COOKIE}=nonsense`, expired, signedOut]) {
+      const guarded = await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
+      expect(guarded.statusCode).toBe(401);
+      expect(guarded.json()).toEqual({ error: "unauthorized" });
+      expect(guarded.headers["set-cookie"]).toBeUndefined();
+
+      const session = await h.app.inject({ method: "GET", url: "/auth/session", headers: { cookie } });
+      expect(session.json()).toEqual({ user: null, session: null, ward: { enabled: false, linked: false } });
+      expect(session.headers["set-cookie"]).toBeUndefined();
+    }
+  });
+
+  it("is replaced by the next sign-in after a logout left it", async () => {
+    const h = await build();
+    const left = cookieFrom(await login(h, "alice", "correct horse"))!;
+    await h.app.inject({ method: "POST", url: "/auth/logout", headers: { cookie: left } });
+
+    const next = await login(h, "bob", "bob's password", { cookie: left });
+
+    expect(next.statusCode).toBe(200);
+    const bob = cookieFrom(next)!;
+    expect(bob).not.toBe(left);
+    const me = await h.app.inject({ method: "GET", url: "/me", headers: { cookie: bob } });
+    expect(me.json()).toMatchObject({ user: { username: "bob" } });
   });
 
   it("refuses an unusable configuration at boot", async () => {
@@ -195,7 +222,7 @@ describe("a cookie sent more than once", () => {
     return `${first}; ${second}`;
   }
 
-  it("signs the request out, whichever copy names a live session, and clears nothing", async () => {
+  it("signs the request out, whichever copy names a live session, and sets no cookie", async () => {
     const h = await build();
     const alice = cookieFrom(await login(h, "alice", "correct horse"))!;
     const bob = cookieFrom(await login(h, "bob", "bob's password"))!;
@@ -218,15 +245,14 @@ describe("a cookie sent more than once", () => {
     ).toBe(200);
   });
 
-  it("ends the session of every copy on logout, then clears the cookie", async () => {
+  it("ends the session of every copy on logout, and leaves the cookies", async () => {
     const h = await build();
     const alice = cookieFrom(await login(h, "alice", "correct horse"))!;
     const bob = cookieFrom(await login(h, "bob", "bob's password"))!;
 
     const out = await h.app.inject({ method: "POST", url: "/auth/logout", headers: { cookie: both(bob, alice) } });
     expect(out.statusCode).toBe(204);
-    expect(setCookieHeader(out)).toContain(`${COOKIE}=; Path=${COOKIE_PATH}`);
-    expect(setCookieHeader(out)).toContain("Max-Age=0");
+    expect(out.headers["set-cookie"]).toBeUndefined();
 
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: alice } })).statusCode).toBe(401);
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: bob } })).statusCode).toBe(401);
@@ -354,7 +380,7 @@ describe("the validateSession hook", () => {
     expect((await h.app.inject({ method: "GET", url: "/me", headers: { cookie: alice } })).statusCode).toBe(200);
   });
 
-  it("ends the session when the verdict says so", async () => {
+  it("ends the session when the verdict says so, and leaves the cookie", async () => {
     let calls = 0;
     const h = await build({
       validateSession: () => {
@@ -366,9 +392,10 @@ describe("the validateSession hook", () => {
 
     const first = await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
     expect(first.json()).toEqual({ error: "unauthorized", reason: "revoked" });
-    expect(setCookieHeader(first)).toContain("Max-Age=0");
+    expect(first.headers["set-cookie"]).toBeUndefined();
 
-    await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
+    const second = await h.app.inject({ method: "GET", url: "/me", headers: { cookie } });
+    expect(second.json()).toEqual({ error: "unauthorized" });
     expect(calls).toBe(1);
   });
 

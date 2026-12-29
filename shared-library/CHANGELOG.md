@@ -7,6 +7,33 @@ upgrade note** saying exactly what the app must change.
 Schema changes are migrations the library applies itself on
 `createSqliteStore`; a note says when one is added, and never to edit one.
 
+## 1.5.0 — 2026-12-29
+
+Ending a session leaves its cookie in the browser: only a sign-in and a
+renewal set the session cookie. No route, status, error body or migration
+changes, and nothing an app calls changes its shape.
+
+- No answer empties the session cookie. That holds for `POST /logout`,
+  `POST /ward/logout`, `POST /ward/unlink` of a session from Ward, and a
+  request whose cookie names no session or one that the session check ends.
+- The session's row is deleted as before, so the token opens nothing: a
+  guarded route answers `401`, and `GET /session` says that nobody is signed
+  in. The next sign-in writes over the cookie, and otherwise the browser drops
+  it when its `Max-Age` is over.
+- A sign-out that carries several values under the cookie's name still ends
+  every session they name.
+- The Ward callback still empties the flow cookie, `<cookieName>_ward`.
+
+Upgrade notes from 1.4.0:
+
+- Re-vendor both copies (`npm run vendor -- <server folder>/vendor/ward`,
+  then the same for the web folder). No migration, and no code has to change.
+- A test that looks for an emptied cookie after a sign-out looks for none:
+  `expect(response.headers["set-cookie"]).toBeUndefined()`. Shelfmark,
+  Orangery and Almanac each have one.
+- An app on an older copy keeps working against the same Ward, and this
+  version against an older Ward: nothing they send each other changed.
+
 ## 1.4.0 — 2026-12-22
 
 `isPublic` gets the matched route's pattern, and signing in is one call. One

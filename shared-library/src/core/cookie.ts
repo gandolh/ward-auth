@@ -25,6 +25,15 @@
  *   proxy strips a prefix before Fastify sees the request, the cookie must
  *   still carry the public one, or the browser never sends it.
  *
+ * ## Ending a session leaves its cookie
+ *
+ * A session ends in the store: its row is deleted, and the token in the
+ * browser then opens nothing. The answer that ends it empties no cookie: the
+ * server knows which session it ended, not which cookie the browser holds.
+ * The next sign-in writes over the cookie, and otherwise the browser drops it
+ * when its `Max-Age` is over. Only the Ward flow cookie is emptied
+ * (`clearedCookie`): it belongs to one round trip.
+ *
  * ## One value per name, or the library acts on none
  *
  * The library sets each of its cookies once, at one path, so it expects one
@@ -33,15 +42,14 @@
  * is the library's (RFC 6265 only recommends an order), so the request is
  * acted on as if it carried none, as Ward does with its own cookies:
  *
- * - the guard and `GET <prefix>/session` treat it as signed out, and clear
- *   nothing: the library cannot tell which copy is its own;
+ * - the guard and `GET <prefix>/session` treat it as signed out, and end no
+ *   session: the library cannot tell which copy is its own;
  * - a sign-in (`POST <prefix>/login`, a Ward sign-in) finds no earlier session
  *   to replace, and a link or reauthentication callback finds no session to
  *   finish for;
  * - the Ward callback finds no flow, and lands as `invalid_callback`;
- * - `POST <prefix>/logout` ends the session of **every** value it carries,
- *   then clears the cookie, so signing out ends the person's own session
- *   whichever copy is theirs.
+ * - `POST <prefix>/logout` ends the session of **every** value it carries, so
+ *   signing out ends the person's own session whichever copy is theirs.
  *
  * `readCookie` is the one reader of that rule; `readCookies` returns every
  * value, for logout.
@@ -106,9 +114,8 @@ export function serializeCookie(options: CookieOptions): string {
  * The `Set-Cookie` value that destroys the cookie.
  *
  * **`Path` and `Secure` must match what was set**, or the browser treats this
- * as a *different* cookie and keeps the original — the classic "logout does not
- * log out" bug. An empty value, `Max-Age=0` and a 1970 `Expires` for anything
- * that ignores `Max-Age`.
+ * as a *different* cookie and keeps the original. An empty value, `Max-Age=0`
+ * and a 1970 `Expires` for anything that ignores `Max-Age`.
  */
 export function clearedCookie(name: string, path: string, secure: boolean): string {
   return `${serializeCookie({ name, value: "", path, maxAgeSeconds: 0, secure })}; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;

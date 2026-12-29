@@ -461,7 +461,8 @@ describe("the 30-second check", () => {
     const refused = await me(b);
     expect(refused.statusCode).toBe(401);
     expect(refused.json()).toEqual({ error: "unauthorized", reason: "ward_session_ended" });
-    expect(b.cookie(APP_ORIGIN, COOKIE)).toBeUndefined();
+    expect(refused.headers["set-cookie"]).toBeUndefined();
+    expect((await me(b)).json()).toEqual({ error: "unauthorized" });
   });
 
   it("collapses concurrent checks into one request to Ward", async () => {
@@ -862,6 +863,22 @@ describe("linking and unlinking ask for the account's password", () => {
   });
 });
 
+describe("the flow cookie", () => {
+  it("is emptied by the callback, which sets the session cookie beside it", async () => {
+    await ward.createAccount("wim", "myapp", ["viewer"]);
+    const b = browser();
+    const started = await b.request("POST", api("/auth/ward/start"), { json: {} });
+    expect(b.cookie(APP_ORIGIN, `${COOKIE}_ward`)).toBeDefined();
+
+    const callback = await walkToCallback(b, started.json<{ url: string }>().url, "wim");
+    const finished = await b.request("GET", callback);
+
+    expect(finished.headers.location).toBe(`${APP_ORIGIN}/myapp/`);
+    expect(b.cookie(APP_ORIGIN, `${COOKIE}_ward`)).toBeUndefined();
+    expect(b.cookie(APP_ORIGIN, COOKIE)).toBeDefined();
+  });
+});
+
 describe("a callback carrying a cookie more than once", () => {
   function presentCallback(callback: string, cookie: string): Promise<LightMyRequestResponse> {
     const url = new URL(callback);
@@ -1005,6 +1022,7 @@ describe("settings: local password and unlink", () => {
     const unlinked = await b.request("POST", api("/auth/ward/unlink"), { json: { currentPassword: LOCAL_PASSWORD } });
     expect(unlinked.statusCode).toBe(200);
     expect(unlinked.json()).toEqual({ signedOut: true });
+    expect(unlinked.headers["set-cookie"]).toBeUndefined();
     expect((await me(b)).statusCode).toBe(401);
 
     const login = await browser().request("POST", api("/auth/login"), {
@@ -1096,6 +1114,7 @@ describe("sign out of Ward too", () => {
     const { url } = out.json<{ url: string }>();
     expect(url.startsWith(`${WARD_ISSUER}/session/end?`)).toBe(true);
     expect(new URL(url).searchParams.get("post_logout_redirect_uri")).toBe(POST_LOGOUT_URI);
+    expect(out.headers["set-cookie"]).toBeUndefined();
     expect((await me(b)).statusCode).toBe(401);
 
     const end = await b.request("GET", url);
@@ -1111,6 +1130,7 @@ describe("sign out of Ward too", () => {
     });
     const out = await b.request("POST", api("/auth/ward/logout"), { json: {} });
     expect(out.json()).toEqual({ url: null });
+    expect(out.headers["set-cookie"]).toBeUndefined();
     expect((await me(b)).statusCode).toBe(401);
   });
 });

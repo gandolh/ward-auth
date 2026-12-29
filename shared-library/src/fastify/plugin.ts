@@ -8,7 +8,6 @@ import type {
 
 import type { Accounts, AuthUser } from "../core/accounts.js";
 import {
-  clearedCookie,
   isValidCookieName,
   isValidCookiePath,
   readCookie,
@@ -284,10 +283,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
     });
   }
 
-  function clearCookie(reply: FastifyReply): void {
-    reply.header("set-cookie", clearedCookie(cookieName, cookiePath, secure));
-  }
-
   function lockoutKey(request: FastifyRequest): string {
     return lockoutKeyFor(request.socket.remoteAddress, request.headers["x-forwarded-for"], {
       trustedProxies,
@@ -300,10 +295,7 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
     if (token === undefined) return { kind: "none" };
 
     const resolved = await accounts.resolveSession(token);
-    if (resolved === undefined) {
-      clearCookie(reply);
-      return { kind: "rejected" };
-    }
+    if (resolved === undefined) return { kind: "rejected" };
 
     for (const validate of validators) {
       let verdict: SessionVerdict;
@@ -314,10 +306,7 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         verdict = { ok: false, reason: "session_check_failed" };
       }
       if (!verdict.ok) {
-        if (verdict.endSession === true) {
-          await accounts.endSessionByIdHash(resolved.session.idHash);
-          clearCookie(reply);
-        }
+        if (verdict.endSession === true) await accounts.endSessionByIdHash(resolved.session.idHash);
         return { kind: "rejected", reason: verdict.reason };
       }
     }
@@ -400,10 +389,7 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
         if (!sameOrigin(request, publicOrigin)) return crossSite(reply);
 
         const tokens = new Set(readCookies(request.headers.cookie, cookieName));
-        if (tokens.size > 0) {
-          for (const token of tokens) await accounts.endSession(token);
-          clearCookie(reply);
-        }
+        for (const token of tokens) await accounts.endSession(token);
         return reply.code(204).send();
       });
 
@@ -540,7 +526,6 @@ const wardAuthPlugin: FastifyPluginAsync<WardAuthOptions> = async (app, options)
           lockout,
           lockoutKey,
           sessionCookie,
-          clearedSessionCookie: () => clearedCookie(cookieName, cookiePath, secure),
         });
       }
     },

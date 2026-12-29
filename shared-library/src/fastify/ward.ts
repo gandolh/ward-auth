@@ -208,8 +208,6 @@ export interface WardRoutesContext {
   lockoutKey(request: FastifyRequest): string;
   /** A `Set-Cookie` value for a new or renewed session. */
   sessionCookie(token: string, expiresAt: number): string;
-  /** The `Set-Cookie` value that clears the session cookie. */
-  clearedSessionCookie(): string;
 }
 
 /** Check the `ward` option at boot. Every path is a browser path on the app's origin. */
@@ -597,9 +595,7 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
         }
         throw error;
       }
-      const signedOut = auth.session.origin === "ward";
-      if (signedOut) reply.header("set-cookie", context.clearedSessionCookie());
-      return reply.code(200).send({ signedOut });
+      return reply.code(200).send({ signedOut: auth.session.origin === "ward" });
     } finally {
       attempt.release();
     }
@@ -668,7 +664,6 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       }
     }
     await accounts.endSessionByIdHash(auth.session.idHash);
-    reply.header("set-cookie", context.clearedSessionCookie());
     reply.header("cache-control", "no-store");
     return reply.code(200).send({ url });
   });

@@ -1128,3 +1128,10 @@ isn't confirmed, now fails a test, and so does a changed condition of the notice
 ## [2026-12-25] deploy | Ward and its docs are live at `0ca2e5b`
 
 The status page says so at its top, because many of its lines still said "not deployed".
+
+## [2026-12-29] done | ward-auth 1.5.0
+
+Ending a session deletes its row and leaves its cookie in the browser, where the token opens nothing. Only a sign-in and
+a renewal set the session cookie, and the Ward callback still empties the flow cookie. No route, status, error body or
+migration changes, and no app has to change code; a test that looks for an emptied cookie after a sign-out looks for
+none. The libraries repository's copy is 1.5.0 too, and Shelfmark takes it first.

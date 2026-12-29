@@ -9,7 +9,7 @@ export type SessionVerdict =
       ok: false;
       /** A stable code, sent to the browser as `reason` (e.g. `ward_unavailable`). */
       reason: string;
-      /** Delete the session row and clear the cookie, rather than refusing only this request. */
+      /** Delete the session row, rather than refusing only this request. The cookie stays, and opens nothing. */
       endSession?: boolean;
     };
 

@@ -16,6 +16,11 @@ changes, and nothing an app calls changes its shape.
 - No answer empties the session cookie. That holds for `POST /logout`,
   `POST /ward/logout`, `POST /ward/unlink` of a session from Ward, and a
   request whose cookie names no session or one that the session check ends.
+- An answer that ends the session it was asked with doesn't renew the cookie
+  either, also when a renewal is due: `POST /ward/logout`, and
+  `POST /ward/unlink` of a session from Ward. A cookie that the app itself set
+  on that answer stays. Unlinking from a local session ends nothing there, and
+  renews as any other request does.
 - The session's row is deleted as before, so the token opens nothing: a
   guarded route answers `401`, and `GET /session` says that nobody is signed
   in. The next sign-in writes over the cookie, and otherwise the browser drops

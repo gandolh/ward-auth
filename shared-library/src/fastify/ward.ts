@@ -414,6 +414,14 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
     return session.idHash;
   }
 
+  /** For an answer that has ended its session: takes the guard's renewal off it. Any other cookie on it stays. */
+  function dropSessionCookie(reply: FastifyReply): void {
+    const cookies = [reply.getHeader("set-cookie") ?? []].flat().map(String);
+    const others = cookies.filter((cookie) => !cookie.startsWith(`${context.cookieName}=`));
+    reply.removeHeader("set-cookie");
+    if (others.length > 0) reply.header("set-cookie", others);
+  }
+
   async function currentSession(
     request: FastifyRequest,
   ): Promise<{ token: string; user: AuthUser; session: SessionRecord } | undefined> {
@@ -595,7 +603,9 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
         }
         throw error;
       }
-      return reply.code(200).send({ signedOut: auth.session.origin === "ward" });
+      const signedOut = auth.session.origin === "ward";
+      if (signedOut) dropSessionCookie(reply);
+      return reply.code(200).send({ signedOut });
     } finally {
       attempt.release();
     }
@@ -664,6 +674,7 @@ export function registerWardRoutes(routes: FastifyInstance, context: WardRoutesC
       }
     }
     await accounts.endSessionByIdHash(auth.session.idHash);
+    dropSessionCookie(reply);
     reply.header("cache-control", "no-store");
     return reply.code(200).send({ url });
   });

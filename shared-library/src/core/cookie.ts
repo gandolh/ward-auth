@@ -29,10 +29,11 @@
  *
  * A session ends in the store: its row is deleted, and the token in the
  * browser then opens nothing. The answer that ends it empties no cookie: the
- * server knows which session it ended, not which cookie the browser holds.
- * The next sign-in writes over the cookie, and otherwise the browser drops it
- * when its `Max-Age` is over. Only the Ward flow cookie is emptied
- * (`clearedCookie`): it belongs to one round trip.
+ * server knows which session it ended, not which cookie the browser holds. It
+ * renews none either, also when the session was due for a renewal. The next
+ * sign-in writes over the cookie, and otherwise the browser drops it when its
+ * `Max-Age` is over. Only the Ward flow cookie is emptied (`clearedCookie`):
+ * it belongs to one round trip.
  *
  * ## One value per name, or the library acts on none
  *

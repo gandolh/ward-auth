@@ -309,10 +309,11 @@ unless `publicOrigin` is plain HTTP on loopback, with `Path=<cookiePath>`.
 - Only a sign-in and a renewal set the cookie. Ending a session, by a sign-out,
   an unlinking or a check, deletes its row and leaves the cookie in the browser,
   where its token opens nothing: a guarded route answers `401`, and
-  `GET /auth/session` says that nobody is signed in. The next sign-in writes
-  over the cookie, and otherwise the browser drops it when its `Max-Age` is
-  over. A test of a sign-out asks what the next request gets, not whether the
-  cookie was emptied.
+  `GET /auth/session` says that nobody is signed in. A sign-out or an unlinking
+  that ends the session doesn't renew the cookie either, also when a renewal is
+  due. The next sign-in writes over it, and otherwise the browser drops it when
+  its `Max-Age` is over. A test of a sign-out asks what the next request gets,
+  not whether the cookie was emptied.
 
 **The callback lives under the API prefix.** `WARD_OIDC_REDIRECT_URI` must be
 the plugin's `<routePrefix>/ward/callback` as the browser reaches it, e.g.

@@ -1135,3 +1135,9 @@ Ending a session deletes its row and leaves its cookie in the browser, where the
 a renewal set the session cookie, and the Ward callback still empties the flow cookie. No route, status, error body or
 migration changes, and no app has to change code; a test that looks for an emptied cookie after a sign-out looks for
 none. The libraries repository's copy is 1.5.0 too, and Shelfmark takes it first.
+
+## [2026-12-29] done | ward-auth 1.5.0: an answer that ends its session renews no cookie
+
+`POST /ward/logout`, and `POST /ward/unlink` of a session from Ward, set no session cookie, also when the session was due
+for its hourly renewal. A cookie of the app's own on that answer stays. Every other guarded request renews as before.
+The version stays 1.5.0.

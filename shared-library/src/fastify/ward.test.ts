@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import Fastify, { type FastifyInstance, type LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createAccounts, seedUsers, type Accounts } from "../core/accounts.js";
+import { SESSION_RENEW_INTERVAL_SECONDS, createAccounts, seedUsers, type Accounts } from "../core/accounts.js";
 import { hashSessionToken } from "../core/identifiers.js";
 import { createSqliteStore } from "../store/sqlite.js";
 import { Browser, WARD_ISSUER, WARD_ORIGIN, WARD_PREFIX, startWard, type RealWard } from "../testing/ward-harness.js";
@@ -18,6 +18,8 @@ const REDIRECT_URI = `${APP_ORIGIN}${API_PREFIX}/auth/ward/callback`;
 const POST_LOGOUT_URI = `${APP_ORIGIN}/myapp/`;
 const COOKIE = "myapp_session";
 const LOCAL_PASSWORD = "a local password, long enough";
+/** A cookie of the app's own, on the answer to a request with the header `x-sets-theme`. */
+const THEME_COOKIE = "theme=dark; Path=/";
 
 let ward: RealWard;
 let clientKey: string;
@@ -49,6 +51,9 @@ async function buildTestApp(
     now,
   });
   const app = Fastify();
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.headers["x-sets-theme"] !== undefined) reply.header("set-cookie", THEME_COOKIE);
+  });
   await app.register(wardAuth, {
     accounts,
     cookieName: COOKIE,
@@ -1132,6 +1137,71 @@ describe("sign out of Ward too", () => {
     expect(out.json()).toEqual({ url: null });
     expect(out.headers["set-cookie"]).toBeUndefined();
     expect((await me(b)).statusCode).toBe(401);
+  });
+});
+
+describe("a renewal due on the request that ends the session", () => {
+  async function linkedUser(username: string): Promise<Browser> {
+    await seedUsers(t.accounts, [{ username, password: LOCAL_PASSWORD, role: "admin" }]);
+    await ward.createAccount(`${username}-at-ward`, "myapp", ["viewer"]);
+    const b = browser();
+    await b.request("POST", api("/auth/login"), { json: { username, password: LOCAL_PASSWORD } });
+    await wardRoundTrip(b, `${username}-at-ward`, "/auth/ward/link", { currentPassword: LOCAL_PASSWORD });
+    return b;
+  }
+
+  it("sets no session cookie when a sign-out of Ward ends a session from Ward", async () => {
+    await ward.createAccount("femke", "myapp", ["viewer"]);
+    const b = browser();
+    await wardRoundTrip(b, "femke");
+    clock += SESSION_RENEW_INTERVAL_SECONDS * 1000;
+
+    const out = await b.request("POST", api("/auth/ward/logout"), { json: {} });
+
+    expect(out.statusCode, out.body).toBe(200);
+    expect(out.headers["set-cookie"]).toBeUndefined();
+    expect((await me(b)).statusCode).toBe(401);
+  });
+
+  it("sets no session cookie when a sign-out of Ward ends a local session", async () => {
+    await seedUsers(t.accounts, [{ username: "joost", password: LOCAL_PASSWORD, role: "admin" }]);
+    const b = browser();
+    await b.request("POST", api("/auth/login"), { json: { username: "joost", password: LOCAL_PASSWORD } });
+    clock += SESSION_RENEW_INTERVAL_SECONDS * 1000;
+
+    const out = await b.request("POST", api("/auth/ward/logout"), { json: {} });
+
+    expect(out.json()).toEqual({ url: null });
+    expect(out.headers["set-cookie"]).toBeUndefined();
+    expect((await me(b)).statusCode).toBe(401);
+  });
+
+  it("sets no session cookie when an unlinking ends the session, and keeps the app's own cookie", async () => {
+    await linkedUser("lotte");
+    const b = browser();
+    await wardRoundTrip(b, "lotte-at-ward");
+    clock += SESSION_RENEW_INTERVAL_SECONDS * 1000;
+
+    const unlinked = await b.request("POST", api("/auth/ward/unlink"), {
+      json: { currentPassword: LOCAL_PASSWORD },
+      headers: { "x-sets-theme": "1" },
+    });
+
+    expect(unlinked.json()).toEqual({ signedOut: true });
+    expect([unlinked.headers["set-cookie"]].flat()).toEqual([THEME_COOKIE]);
+    expect((await me(b)).statusCode).toBe(401);
+  });
+
+  it("still sets it when an unlinking leaves the person signed in", async () => {
+    const b = await linkedUser("sanne");
+    const token = b.cookie(APP_ORIGIN, COOKIE)!.value;
+    clock += SESSION_RENEW_INTERVAL_SECONDS * 1000;
+
+    const unlinked = await b.request("POST", api("/auth/ward/unlink"), { json: { currentPassword: LOCAL_PASSWORD } });
+
+    expect(unlinked.json()).toEqual({ signedOut: false });
+    expect(unlinked.headers["set-cookie"]).toContain(`${COOKIE}=${token}; Path=${API_PREFIX}`);
+    expect((await me(b)).json()).toMatchObject({ user: { username: "sanne" }, origin: "local" });
   });
 });
 

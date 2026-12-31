@@ -1141,3 +1141,8 @@ none. The libraries repository's copy is 1.5.0 too, and Shelfmark takes it first
 `POST /ward/logout`, and `POST /ward/unlink` of a session from Ward, set no session cookie, also when the session was due
 for its hourly renewal. A cookie of the app's own on that answer stays. Every other guarded request renews as before.
 The version stays 1.5.0.
+
+## [2026-12-31] maintenance | mise.toml beside .nvmrc
+
+`mise.toml` names Node 26.15.0 beside `.nvmrc`, because mise doesn't read that file by itself. `mise install` and
+`nvm install` now give the same Node, and a change of the version changes both files.
